@@ -619,3 +619,126 @@ fn admin_lists_share_one_toolbar() {
     }
     assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
+
+// ── Workflows ────────────────────────────────────────────────────────────────
+
+/// The `if:` expression of `job` in a workflow file, whitespace removed and
+/// `${{ }}` unwrapped; continuation lines (a folded `>-` block) are joined.
+fn job_condition(workflow: &str, job: &str) -> String {
+    let src = fs::read_to_string(crates_dir().join("../..").join(workflow)).unwrap();
+    let lines: Vec<&str> = src.lines().collect();
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let start = lines
+        .iter()
+        .position(|l| l.trim_end() == format!("  {job}:"))
+        .unwrap_or_else(|| panic!("{workflow} has no job `{job}`"));
+    let mut expr = String::new();
+    let mut in_if = None;
+    for line in &lines[start + 1..] {
+        if !line.trim().is_empty() && indent(line) <= 2 {
+            break;
+        }
+        match in_if {
+            None => {
+                if let Some(rest) = line.trim_start().strip_prefix("if:") {
+                    in_if = Some(indent(line));
+                    expr.push_str(rest);
+                }
+            }
+            Some(at) if !line.trim().is_empty() && indent(line) > at => expr.push_str(line),
+            Some(_) => break,
+        }
+    }
+    assert!(in_if.is_some(), "{workflow}: job `{job}` has no `if:`");
+    let expr: String = expr.chars().filter(|c| !c.is_whitespace()).collect();
+    let expr = expr.trim_start_matches(">-").trim_start_matches('>');
+    let expr = expr
+        .strip_prefix("${{")
+        .and_then(|e| e.strip_suffix("}}"))
+        .unwrap_or(expr);
+    expr.to_string()
+}
+
+/// `expr` split on `op` outside parentheses, each part's enclosing parentheses removed.
+fn split_top(expr: &str, op: &str) -> Vec<String> {
+    fn unwrap(mut s: &str) -> &str {
+        while s.starts_with('(') && s.ends_with(')') {
+            let inner = &s[1..s.len() - 1];
+            let mut depth = 0i32;
+            let balanced = inner.chars().all(|c| {
+                depth += match c {
+                    '(' => 1,
+                    ')' => -1,
+                    _ => 0,
+                };
+                depth >= 0
+            });
+            if !balanced || depth != 0 {
+                break;
+            }
+            s = inner;
+        }
+        s
+    }
+    let mut parts = Vec::new();
+    let (mut depth, mut from, bytes) = (0i32, 0, expr.as_bytes());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'(' => depth += 1,
+            b')' => depth -= 1,
+            _ if depth == 0 && expr[i..].starts_with(op) => {
+                parts.push(unwrap(&expr[from..i]).to_string());
+                i += op.len();
+                from = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    parts.push(unwrap(&expr[from..]).to_string());
+    parts
+}
+
+/// Deploy builds the checked-out commit and runs its `deploy/` scripts on the
+/// VM, so it may run only by hand or after CI passed on a push in this
+/// repository: never for a pull request's CI run, nor a fork's (a fork picks
+/// its branch name, so the `branches:` filter alone lets it through).
+#[test]
+fn tc_1_deploy_runs_only_for_a_push_in_this_repository() {
+    let expr = job_condition(".github/workflows/deploy.yml", "deploy");
+    let has = |conjuncts: &[String], a: &str, b: &str| {
+        conjuncts
+            .iter()
+            .any(|c| *c == format!("{a}=={b}") || *c == format!("{b}=={a}"))
+    };
+    let mut broken = Vec::new();
+    for branch in split_top(&expr, "||") {
+        let conjuncts = split_top(&branch, "&&");
+        if has(&conjuncts, "github.event_name", "'workflow_dispatch'") {
+            continue;
+        }
+        let missing: Vec<&str> = [
+            ("github.event.workflow_run.conclusion", "'success'"),
+            ("github.event.workflow_run.event", "'push'"),
+            (
+                "github.event.workflow_run.head_repository.full_name",
+                "github.repository",
+            ),
+        ]
+        .iter()
+        .filter(|(a, b)| !has(&conjuncts, a, b))
+        .map(|(a, _)| *a)
+        .collect();
+        if !missing.is_empty() {
+            broken.push(format!("`{branch}` does not check {missing:?}"));
+        }
+    }
+    assert!(
+        broken.is_empty(),
+        "deploy.yml's deploy job can run for a workflow_run that is not a passed push \
+         in this repository (condition: `{expr}`):\n{}",
+        broken.join("\n")
+    );
+}

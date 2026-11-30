@@ -56,6 +56,7 @@ Mirrors `.github/workflows/ci.yml`. Commands are for Git Bash.
 | security | `cargo audit` (in `backend`; ignores in `backend/.cargo/audit.toml`); `npm audit --omit=dev` in `backend/islands` and `zalo-mini-app`; `cargo deny check` (in `backend`, config `backend/deny.toml`); `gitleaks git --log-opts="--all" --redact .` (repo root; `gitleaks` from winget, or `$LOCALAPPDATA/Microsoft/WinGet/Packages/Gitleaks.Gitleaks_*/gitleaks.exe` before a new shell); no local dynamic scanner: OWASP ZAP baseline is left to a future CI job (`zaproxy/action-baseline` on the GitHub runner, which has Docker), so report it as "not run locally, by choice"; the local dynamic checks are requests to `http://localhost:5173` and the existing header / cookie / origin tests; production read-only: `curl -sI https://qhortus.com/` and `curl -sI https://qhortus.com/login` for the headers | the local app with the small demo set | |
 | logic | read-only `PSQL` as above | the local database (`DATABASE_URL`) with the demo data at volume loaded (`demo-data`, see **App**); ask the user before loading it | |
 | ux | routes from `backend/crates/web/src/routes.rs` (`ROUTES`); `it/ux_markup.rs` for level A | the small demo set, every feature on | |
+| code | no dead-code or unused-dependency tool installed (cargo-machete declined): leftovers by whole-repo grep; `cargo test -p integration-tests --test it conventions::` for the rules already enforced | the repository | |
 | perf | `SCALE_PROBE=1 TEST_DATABASE_URL=… cargo test -p integration-tests --test it scale_probe -- --include-ignored --nocapture` (in `backend`, a few minutes); `pg_stat_statements` in production (`deploy/README.md`) | its own generated database | the last run is in `backend/crates/infrastructure/CLAUDE.md`, "Scale": every public read under 0.6 s, the demand report 1 to 3.5 s; a regression is a read 50 % slower or a public read over 1 s |
 
 ## Work files
@@ -65,4 +66,4 @@ Mirrors `.github/workflows/ci.yml`. Commands are for Git Bash.
 
 ## Project checklists
 
-`.claude/workflow/checklists/<name>.md` for `test-design`, `definition-of-done`, `review`, `ux`, `security`, `logic`.
+`.claude/workflow/checklists/<name>.md` for `test-design`, `definition-of-done`, `review`, `ux`, `security`, `logic`, `code`.

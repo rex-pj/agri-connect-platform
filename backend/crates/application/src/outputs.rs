@@ -344,8 +344,9 @@ pub struct OwnInquiryDto {
     pub id: i32,
     pub service_name: Option<String>,
     pub topic: String,
-    pub requester_name: String,
-    pub requester_phone: String,
+    /// `None` (with the phone and note) once cleared after `INQUIRY_KEEP_DAYS`.
+    pub requester_name: Option<String>,
+    pub requester_phone: Option<String>,
     pub note: Option<String>,
     pub status: String,
     pub created_on: DateTime<Utc>,
@@ -608,8 +609,9 @@ pub struct AdminInquiryDto {
     pub id: i32,
     pub business_id: i32,
     pub business_name: String,
-    pub requester_name: String,
-    pub requester_phone: String,
+    /// `None` (with the phone) once cleared after `INQUIRY_KEEP_DAYS`.
+    pub requester_name: Option<String>,
+    pub requester_phone: Option<String>,
     pub topic: String,
     pub status: String,
     pub created_on: DateTime<Utc>,

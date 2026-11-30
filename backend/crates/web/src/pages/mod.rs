@@ -89,6 +89,13 @@ pub fn summary(text: &str, max: usize) -> Option<String> {
     Some(format!("{}…", cut.trim_end()))
 }
 
+/// Who sent a contact request, as its card, buttons and confirmation name
+/// them: the farmer's name, or the locale's word for one whose contact was
+/// cleared after `INQUIRY_KEEP_DAYS` (the inbox and the admin list alike).
+pub fn requester_label(name: Option<&str>, locale: &crate::locale::Locale) -> String {
+    name.map_or_else(|| locale.text("inbox.cleared_name"), str::to_owned)
+}
+
 /// Who is looking, for counting demand: a signed-in admin, provider or
 /// partner (never counted), or an anonymous visitor told apart by their
 /// address, which the counter keeps in memory only.

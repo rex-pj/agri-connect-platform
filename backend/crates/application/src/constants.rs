@@ -327,6 +327,13 @@ pub const JOB_POST_DAYS_DEFAULT: i64 = 7;
 /// is open; after this it is deleted, whatever its status, so the table and
 /// the phone numbers in it do not pile up for ever.
 pub const JOB_POST_KEEP_DAYS: i64 = 365;
+/// How long a contact request keeps the farmer's name, phone and message, in
+/// Vietnam days: long enough to call back and to review, after which the
+/// daily task clears them and keeps the row (its status, dates and lead).
+/// Retention: a constant, never a setting.
+pub const INQUIRY_KEEP_DAYS: i64 = 180;
+/// The most contact requests one statement of that clearing touches.
+pub const INQUIRY_PURGE_BATCH: u64 = 1_000;
 /// Open posts one phone may have while they are open.
 pub const JOB_POSTS_OPEN_PER_PHONE_DEFAULT: i64 = 3;
 /// How far from a job a provider is told about it, in km (the near-me

@@ -23,7 +23,7 @@ use crate::{
         listing::{parse_opt, past_the_end, with_query, Pagination},
         parse_id,
         provider::REVIEWS_ANCHOR,
-        see_other,
+        requester_label, see_other,
         status_steps::{inquiry_steps, offers_spam, Step},
     },
     routes,
@@ -46,6 +46,8 @@ pub struct ListQuery {
 #[derive(Serialize)]
 pub struct InquiryRow {
     pub inquiry: OwnInquiryDto,
+    /// The farmer's name, or the word for a request whose contact is cleared.
+    pub who: String,
     pub action: String,
     /// The buttons this card offers, from its status.
     pub steps: &'static [Step],
@@ -125,18 +127,22 @@ pub async fn list(
         let id = inquiry.id.to_string();
         let action = url("provider_inquiry_status", &[("id", &id)])?;
         let steps = inquiry_steps(&inquiry.status);
+        let who = requester_label(inquiry.requester_name.as_deref(), state.locale());
         if spam == Some(inquiry.id) && offers_spam(steps) {
             confirm = Some(Confirm {
-                requester: inquiry.requester_name.clone(),
+                requester: who.clone(),
                 action: action.clone(),
             });
         }
         rows.push(InquiryRow {
+            who,
             spam_href: with_query(&path, &[("page", &page_param), ("spam", &id)]),
             action,
             steps,
+            // A request whose contact is cleared takes no review: no link.
             review_href: (farmers_review
-                && INQUIRY_STATUSES_REVIEWABLE.contains(&inquiry.status.as_str()))
+                && INQUIRY_STATUSES_REVIEWABLE.contains(&inquiry.status.as_str())
+                && inquiry.requester_phone.is_some())
             .then(|| review_href.clone()),
             inquiry,
         });

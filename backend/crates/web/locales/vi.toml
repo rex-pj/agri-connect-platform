@@ -1035,6 +1035,8 @@ spam_note     = "Yêu cầu này sẽ không còn được tính là khách liê
 spam_confirm  = "Đánh dấu rác"
 empty         = "Chưa có yêu cầu nào"
 empty_hint    = "Khi bà con gửi yêu cầu từ trang của bạn, yêu cầu sẽ hiện ở đây."
+cleared_name  = "Bà con"
+cleared_note  = "Tên, số điện thoại và lời nhắn đã được xoá sau thời hạn lưu."
 
 [text.product]
 meta_lead    = "{name} của {vendor} ở {area}."

@@ -89,7 +89,7 @@ struct InquiryRow {
     area: Option<String>,
     category_id: Option<i32>,
     shop_id: Option<i32>,
-    requester_phone: String,
+    requester_phone: Option<String>,
     count: i64,
 }
 
@@ -319,7 +319,7 @@ impl DemandRepositoryTrait for DemandRepository {
                 business_id: r.shop_id,
                 channel: LeadChannel::Inquiry,
                 count: r.count,
-                requester_phone: Some(r.requester_phone),
+                requester_phone: r.requester_phone,
             })
         });
         Ok(taps.chain(inquiries).collect())

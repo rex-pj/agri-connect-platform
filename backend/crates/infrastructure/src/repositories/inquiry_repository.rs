@@ -49,8 +49,8 @@ struct InquiryAdminRow {
     id: i32,
     business_id: i32,
     business_name: String,
-    requester_name: String,
-    requester_phone: String,
+    requester_name: Option<String>,
+    requester_phone: Option<String>,
     topic: String,
     status: String,
     created_on: DateTimeWithTimeZone,
@@ -66,8 +66,8 @@ impl InquiryRepositoryTrait for InquiryRepository {
             service_id: Set(inquiry.service_id),
             product_id: Set(inquiry.product_id),
             topic: Set(inquiry.topic),
-            requester_name: Set(inquiry.requester_name),
-            requester_phone: Set(inquiry.requester_phone),
+            requester_name: Set(Some(inquiry.requester_name)),
+            requester_phone: Set(Some(inquiry.requester_phone)),
             note: Set(inquiry.note),
             ..Default::default()
         };
@@ -111,6 +111,41 @@ impl InquiryRepositoryTrait for InquiryRepository {
             .await
             .map(|c| c as i64)
             .map_err(|e| Error::internal(format!("inquiry count_for_listing: {e}")))
+    }
+
+    async fn clear_contacts_before(
+        &self,
+        before: chrono::DateTime<Utc>,
+        limit: u64,
+    ) -> Result<u64, Error> {
+        // One batch: the ids picked by a subquery, so a large backlog never
+        // becomes one statement over the whole table.
+        let batch = Inquiry::find()
+            .select_only()
+            .column(inquiry::Column::Id)
+            .filter(inquiry::Column::CreatedOn.lt(before))
+            .filter(inquiry::Column::RequesterPhone.is_not_null())
+            .order_by_asc(inquiry::Column::Id)
+            .limit(limit)
+            .into_query();
+        Inquiry::update_many()
+            .col_expr(
+                inquiry::Column::RequesterName,
+                Expr::value(Option::<String>::None),
+            )
+            .col_expr(
+                inquiry::Column::RequesterPhone,
+                Expr::value(Option::<String>::None),
+            )
+            .col_expr(inquiry::Column::Note, Expr::value(Option::<String>::None))
+            .filter(inquiry::Column::Id.in_subquery(batch))
+            .exec(self.db.as_ref())
+            .await
+            .map(|r| r.rows_affected)
+            .map_err(|e| {
+                error!("inquiry clear_contacts_before error: {e}");
+                Error::internal("Failed to clear old contact requests.")
+            })
     }
 
     async fn find_reviewable(&self, business_id: i32, phone: &str) -> Result<Option<i32>, Error> {
@@ -264,13 +299,17 @@ impl InquiryRepositoryTrait for InquiryRepository {
                 error!("inquiry find_for_notice error: {e}");
                 Error::internal("Failed to load inquiry.")
             })?;
-        Ok(row.map(|r| InquiryForNotice {
-            business_name: r.business_name,
-            recipient_email: r.recipient_email,
-            requester_name: r.requester_name,
-            requester_phone: r.requester_phone,
-            topic: r.topic,
-            note: r.note,
+        // A request whose contact is cleared (past `INQUIRY_KEEP_DAYS`) has
+        // nothing left to tell.
+        Ok(row.and_then(|r| {
+            Some(InquiryForNotice {
+                business_name: r.business_name,
+                recipient_email: r.recipient_email,
+                requester_name: r.requester_name?,
+                requester_phone: r.requester_phone?,
+                topic: r.topic,
+                note: r.note,
+            })
         }))
     }
 
@@ -360,8 +399,8 @@ impl InquiryRepositoryTrait for InquiryRepository {
 struct InquiryNoticeRow {
     business_name: String,
     recipient_email: Option<String>,
-    requester_name: String,
-    requester_phone: String,
+    requester_name: Option<String>,
+    requester_phone: Option<String>,
     topic: String,
     note: Option<String>,
 }
@@ -377,8 +416,8 @@ struct InquiryForOwnerRow {
     id: i32,
     service_name: Option<String>,
     topic: String,
-    requester_name: String,
-    requester_phone: String,
+    requester_name: Option<String>,
+    requester_phone: Option<String>,
     note: Option<String>,
     status: String,
     created_on: DateTimeWithTimeZone,

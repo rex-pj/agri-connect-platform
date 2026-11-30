@@ -1024,6 +1024,8 @@ spam_note     = "This request will no longer count as a lead. You can reopen it 
 spam_confirm  = "Mark as spam"
 empty         = "No requests yet"
 empty_hint    = "When farmers send a request from your page, it shows up here."
+cleared_name  = "A farmer"
+cleared_note  = "The name, phone and message were removed after the keeping period."
 
 [text.product]
 meta_lead    = "{name} from {vendor} in {area}."

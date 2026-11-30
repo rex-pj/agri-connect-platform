@@ -99,8 +99,8 @@ All routes are assembled in `backend/crates/web/src/routings/app_routing.rs`. Ev
 | PATCH | `/api/admin/providers/{id}/verification` | Set verification badge (`is_verified`, `reason?`) |
 | PATCH | `/api/admin/providers/{id}/status` | Turn a provider on / off (`is_active`, `reason?`; off: gone from public pages) |
 | POST | `/api/admin/providers/{id}/users` | Link a provider account (or create one); one business per account |
-| GET | `/api/admin/inquiries` | Inquiry list (paginated, `provider_id?`, `status?`) |
-| PATCH | `/api/admin/inquiries/{id}/status` | Update inquiry status (`status`, `reason?`) |
+| GET | `/api/admin/inquiries` | Inquiry list (paginated, `provider_id?`, `status?`); `requester_name` and `requester_phone` are null once cleared after `INQUIRY_KEEP_DAYS` |
+| PATCH | `/api/admin/inquiries/{id}/status` | Update inquiry status (`status`, `reason?`); its `requester_name` / `requester_phone` null once cleared |
 | GET | `/api/admin/reviews` | Review list (paginated, `provider_id?`) |
 | PATCH | `/api/admin/reviews/{id}/visibility` | Toggle review visibility |
 | GET | `/api/admin/jobs` | Job posts, newest first (`page?`, `status?`; `job.moderate`) |

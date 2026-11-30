@@ -31,7 +31,7 @@ use crate::{
         },
         forms::reason,
         listing::{parse_opt, Pagination},
-        parse_id, see_other,
+        parse_id, requester_label, see_other,
         status_steps::{inquiry_status_key, inquiry_steps, offers_spam, Step},
     },
 };
@@ -59,6 +59,8 @@ pub struct ListQuery {
 #[derive(Serialize)]
 pub struct InquiryRow {
     pub inquiry: AdminInquiryDto,
+    /// The sender's name, or the word for a request whose contact is cleared.
+    pub who: String,
     pub provider_href: String,
     pub action: String,
     /// The buttons this row offers, from its status.
@@ -138,13 +140,15 @@ pub async fn list(
         let id = inquiry.id.to_string();
         let action = url("admin_inquiry_status", &[("id", &id)])?;
         let steps = inquiry_steps(&inquiry.status);
+        let who = requester_label(inquiry.requester_name.as_deref(), state.locale());
         if spam == Some(inquiry.id) && offers_spam(steps) {
             confirm = Some(Confirm {
-                requester: inquiry.requester_name.clone(),
+                requester: who.clone(),
                 action: action.clone(),
             });
         }
         rows.push(InquiryRow {
+            who,
             provider_href: url(
                 "admin_provider",
                 &[("id", &inquiry.business_id.to_string())],

@@ -308,7 +308,7 @@ fn monday_of(day: NaiveDate) -> NaiveDate {
 }
 
 /// Midnight in Vietnam at the start of `day`, as an instant.
-fn vn_midnight(day: NaiveDate) -> Result<DateTime<Utc>> {
+pub fn vn_midnight(day: NaiveDate) -> Result<DateTime<Utc>> {
     vn()?
         .from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap_or_default())
         .single()

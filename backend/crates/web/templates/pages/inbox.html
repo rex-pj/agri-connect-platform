@@ -32,15 +32,15 @@
   {% set q = r.inquiry %}
   <section class="detail-card{% if q.status == "new" %} border border-info{% endif %}" aria-labelledby="inq-{{ q.id }}">
     <div class="d-flex justify-content-between align-items-start gap-2">
-      <h2 class="detail-card__title mb-1" id="inq-{{ q.id }}">{{ q.requester_name }}</h2>
+      <h2 class="detail-card__title mb-1" id="inq-{{ q.id }}">{{ r.who }}</h2>
       {{ inquiry::label(status=q.status, badge=true) }}
     </div>
     <p class="mb-1 fw-semibold">{% if q.service_name %}{{ q.service_name }}{% else %}{{ q.topic }}{% endif %}</p>
     {% if q.note %}<p class="detail-card__text mb-1">{{ q.note }}</p>{% endif %}
     <p class="small text-muted mb-2"><time datetime="{{ q.created_on | utc_iso }}">{{ q.created_on | vn_datetime }}</time></p>
-    <a class="btn btn-success btn-lg w-100 mb-2" href="tel:{{ q.requester_phone }}">{{ atoms::icon(name="fa-phone") }} {{ t(key="inbox.call", phone=q.requester_phone | phone) }}</a>
+    {% if q.requester_phone %}<a class="btn btn-success btn-lg w-100 mb-2" href="tel:{{ q.requester_phone }}">{{ atoms::icon(name="fa-phone") }} {{ t(key="inbox.call", phone=q.requester_phone | phone) }}</a>{% else %}<p class="small text-muted mb-2">{{ atoms::icon(name="fa-user-slash", class="me-1") }}{{ t(key="inbox.cleared_note") }}</p>{% endif %}
     {% if r.review_href %}<div class="mb-2">{{ share::share_button(title=page.business_name, text=t(key="review.ask_text", name=page.business_name, site=site.name), url=r.review_href, label=t(key="review.ask")) }}</div>{% endif %}
-    {% set what = t(key="inbox.request_of", name=q.requester_name) %}
+    {% set what = t(key="inbox.request_of", name=r.who) %}
     <div class="row-actions row-actions--labelled">
       {% for s in r.steps %}
       {% if s.look == "spam" %}{{ row::spam(href=r.spam_href ~ "#xac-nhan", name=what) }}{% else %}{{ row::step(action=r.action, to=s.to, look=s.look, name=what, primary=s.primary, keep=page.keep) }}{% endif %}

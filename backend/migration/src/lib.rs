@@ -21,6 +21,7 @@ mod m20261128_000009_user_reference_indexes;
 mod m20261129_000010_info_pages;
 mod m20261130_000011_consents;
 mod m20261201_000012_posts;
+mod m20261202_000013_inquiry_retention;
 pub mod schema;
 pub mod search;
 
@@ -42,6 +43,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261129_000010_info_pages::Migration),
             Box::new(m20261130_000011_consents::Migration),
             Box::new(m20261201_000012_posts::Migration),
+            Box::new(m20261202_000013_inquiry_retention::Migration),
         ]
     }
 }

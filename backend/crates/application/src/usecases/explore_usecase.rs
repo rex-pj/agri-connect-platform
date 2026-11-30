@@ -29,8 +29,9 @@ use crate::{
     constants::{
         CALL_REPEAT_SECS, CONTACT_CLIENT_WINDOW_SECS, CONTACT_REQUESTS_PER_CLIENT_AND_PROVIDER,
         FEATURED_PRODUCTS_COUNT, FEATURED_PROVIDERS_COUNT, FEATURED_SERVICES_COUNT,
-        GEO_RESULTS_MAX, NOTE_MAX_LEN, PAGE_SIZE, RADIUS_MAX_M, RADIUS_MIN_M,
-        REQUESTER_NAME_MAX_LEN, SERVICES_PER_BUSINESS_MAX, TOPIC_MAX_LEN,
+        GEO_RESULTS_MAX, INQUIRY_KEEP_DAYS, INQUIRY_PURGE_BATCH, NOTE_MAX_LEN, PAGE_SIZE,
+        RADIUS_MAX_M, RADIUS_MIN_M, REQUESTER_NAME_MAX_LEN, SERVICES_PER_BUSINESS_MAX,
+        TOPIC_MAX_LEN,
     },
     hashing::sha256_hex,
     inputs::{BrowseParams, CallInput, ContactInput, GeoSearchParams, Visitor},
@@ -42,6 +43,7 @@ use crate::{
     pagination::{paginate_public, public_total_pages, total_or_count},
     ports::EventBus,
     repeats::{RepeatFilter, WindowCounter},
+    usecases::demand_usecase::{vn_midnight, vn_today},
     validation::{non_blank, point_wkt, search_text, validate_coordinates, validate_phone},
 };
 
@@ -394,6 +396,26 @@ impl ExploreUseCase {
         .await?;
         let items = rows.into_iter().map(ProductDto::from).collect();
         Ok(PagedResponse::public(items, total, page))
+    }
+
+    /// Clears the farmer's name, phone and note of every contact request
+    /// sent before the Vietnam midnight `INQUIRY_KEEP_DAYS` days before
+    /// today, `INQUIRY_PURGE_BATCH` at a time; the rows stay (status, dates,
+    /// the lead they counted, the review written from them). How many were
+    /// cleared. Run daily by the server; again, it clears nothing more.
+    pub async fn purge_old_inquiries(&self, now: chrono::DateTime<Utc>) -> Result<u64> {
+        let cutoff = vn_midnight(vn_today(now)? - chrono::Duration::days(INQUIRY_KEEP_DAYS))?;
+        let mut cleared = 0;
+        loop {
+            let rows = self
+                .inquiry_repo
+                .clear_contacts_before(cutoff, INQUIRY_PURGE_BATCH)
+                .await?;
+            cleared += rows;
+            if rows < INQUIRY_PURGE_BATCH {
+                return Ok(cleared);
+            }
+        }
     }
 
     /// The single home of the inquiry rules; every contact form posts here.

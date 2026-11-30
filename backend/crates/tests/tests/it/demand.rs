@@ -14,7 +14,7 @@ use integration_tests::{
 use sea_orm::{ConnectionTrait, Statement};
 
 /// Wednesday 10:00 of last week, Vietnam time: inside the report's last week.
-const LAST_WEEK: &str = "((date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') \
+pub(crate) const LAST_WEEK: &str = "((date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') \
      - interval '5 days' + interval '10 hours') AT TIME ZONE 'Asia/Ho_Chi_Minh')";
 
 /// The commune the shops of these tests lie in (by Cai Lậy, Đồng Tháp), and
@@ -42,7 +42,7 @@ async fn exec(e: &Env, sql: &str) {
 /// The provider `who`'s business, placed by Cai Lậy, with one service
 /// in the first service category; returns (business id, service id, its
 /// category name).
-async fn provider_at_cai_lay(e: &Env, who: &str, phone: &str) -> (i32, i32, String) {
+pub(crate) async fn provider_at_cai_lay(e: &Env, who: &str, phone: &str) -> (i32, i32, String) {
     let token = register_provider(&e.state, who, phone).await;
     let (category, _) = categories_of(e, "service").await.remove(0);
     let name = scalar(

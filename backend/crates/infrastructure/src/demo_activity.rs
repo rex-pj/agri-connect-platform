@@ -438,8 +438,8 @@ pub(crate) async fn insert(
             service_id: Set(service_id),
             product_id: Set(product_id),
             topic: Set(q.topic.clone()),
-            requester_name: Set(q.name.clone()),
-            requester_phone: Set(q.phone.clone()),
+            requester_name: Set(Some(q.name.clone())),
+            requester_phone: Set(Some(q.phone.clone())),
             note: Set(Some(q.note.clone())),
             status: Set(q.status.clone()),
             created_on: Set(ago(q.days_ago)),
@@ -456,6 +456,8 @@ pub(crate) async fn insert(
         .column(inquiry::Column::Id)
         .filter(inquiry::Column::BusinessId.in_subquery(demo_business_ids()))
         .filter(inquiry::Column::Status.is_in(INQUIRY_STATUSES_REVIEWABLE.iter().copied()))
+        // A cleared request (past `INQUIRY_KEEP_DAYS`) has no phone to review from.
+        .filter(inquiry::Column::RequesterPhone.is_not_null())
         .into_tuple::<(i32, String, i32)>()
         .all(txn)
         .await

@@ -633,6 +633,66 @@ async fn the_schema_refuses_rows_that_contradict_each_other() {
     t.cleanup().await;
 }
 
+/// TC-7 (AC-5): a contact request's name and phone are both there (a name
+/// that says something, a valid phone) or both cleared past
+/// `INQUIRY_KEEP_DAYS`; a half-cleared row is refused by the schema itself.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_7_the_schema_allows_a_cleared_request_and_refuses_a_half_cleared_one() {
+    let t = TestDb::create().await;
+    let db = &t.db;
+    db.execute_unprepared(
+        "INSERT INTO businesses (id, name, phone) VALUES (1, 'Vườn A', '0901111111')",
+    )
+    .await
+    .unwrap();
+
+    // Cleared: both gone, the note with them.
+    db.execute_unprepared(
+        "INSERT INTO inquiries (business_id, topic, requester_name, requester_phone, note)
+           VALUES (1, 'Múc bùn', NULL, NULL, NULL)",
+    )
+    .await
+    .unwrap_or_else(|e| panic!("a cleared request (name and phone both NULL) is refused: {e}"));
+    assert_eq!(
+        count(
+            db,
+            "SELECT COUNT(*) AS n FROM inquiries
+               WHERE requester_name IS NULL AND requester_phone IS NULL"
+        )
+        .await,
+        1
+    );
+
+    for (sql, constraint) in [
+        // Half-cleared, either way round.
+        (
+            "INSERT INTO inquiries (business_id, topic, requester_name, requester_phone)
+               VALUES (1, 'Múc bùn', 'Chú Tư', NULL)",
+            "chk_inquiries_contact_together",
+        ),
+        (
+            "INSERT INTO inquiries (business_id, topic, requester_name, requester_phone)
+               VALUES (1, 'Múc bùn', NULL, '0987654321')",
+            "chk_inquiries_contact_together",
+        ),
+        // Still there: a name that says something, a valid phone.
+        (
+            "INSERT INTO inquiries (business_id, topic, requester_name, requester_phone)
+               VALUES (1, 'Múc bùn', '  ', '0987654321')",
+            "chk_inquiries_requester_name_not_blank",
+        ),
+        (
+            "INSERT INTO inquiries (business_id, topic, requester_name, requester_phone)
+               VALUES (1, 'Múc bùn', 'Chú Tư', '12345')",
+            "chk_inquiries_phone",
+        ),
+    ] {
+        refused(db, sql, constraint).await;
+    }
+    t.cleanup().await;
+}
+
 /// `url` signed in as `user` / `password` instead of its own account.
 fn as_user(url: &str, user: &str, password: &str) -> String {
     let (scheme, rest) = url.split_once("://").unwrap();

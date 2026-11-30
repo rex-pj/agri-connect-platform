@@ -946,9 +946,10 @@ pub async fn start() -> Result<(), StartupError> {
 
     let demand = state.usecases.clone();
     tokio::spawn(async move {
-        // Taps and searches older than any report become weekly totals, and
-        // job posts past keeping are deleted, so those tables stay the size
-        // of a few months however long the server runs.
+        // Taps and searches older than any report become weekly totals, job
+        // posts past keeping are deleted, so those tables stay the size of a
+        // few months however long the server runs, and contact requests past
+        // keeping lose the farmer's name, phone and message.
         let mut tick =
             tokio::time::interval(std::time::Duration::from_secs(EVENT_ROLL_UP_EVERY_SECS));
         loop {
@@ -965,6 +966,11 @@ pub async fn start() -> Result<(), StartupError> {
                 Ok(0) => {}
                 Ok(n) => info!(deleted = n, "old job posts deleted"),
                 Err(e) => warn!(error = %e, "could not delete old job posts"),
+            }
+            match demand.explore.purge_old_inquiries(chrono::Utc::now()).await {
+                Ok(0) => {}
+                Ok(n) => info!(cleared = n, "old contact requests cleared of their contact"),
+                Err(e) => warn!(error = %e, "could not clear old contact requests"),
             }
         }
     });

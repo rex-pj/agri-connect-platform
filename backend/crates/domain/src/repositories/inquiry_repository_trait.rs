@@ -13,6 +13,16 @@ use crate::{
 pub trait InquiryRepositoryTrait {
     async fn create(&self, inquiry: NewInquiry) -> Result<i32, Error>;
 
+    /// Clears the requester's name, phone and note of at most `limit`
+    /// requests sent before `before` that still hold them; how many it
+    /// cleared. The row stays (its status, dates and lead), so a caller
+    /// loops until fewer than `limit` come back.
+    async fn clear_contacts_before(
+        &self,
+        before: chrono::DateTime<chrono::Utc>,
+        limit: u64,
+    ) -> Result<u64, Error>;
+
     /// The inquiry `id` with the email address of the provider it went to.
     async fn find_for_notice(&self, id: i32) -> Result<Option<InquiryForNotice>, Error>;
 

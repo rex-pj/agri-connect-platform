@@ -573,3 +573,66 @@ async fn a_review_that_looks_like_the_providers_own_is_flagged() {
     assert!(!list.contains("60 phút"));
     e.cleanup().await;
 }
+
+/// TC-5 (AC-3): a request cleared past `INQUIRY_KEEP_DAYS` lets no one
+/// review with the phone it had, answered as quietly as any refused review;
+/// the same phone's fresh answered request to another business still does.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_5_a_cleared_request_lets_no_review_through() {
+    let e = env_with_origin().await;
+    register_provider(&e.state, "nongdan", "0901234567").await;
+    register_provider(&e.state, "hangxom", "0907654321").await;
+    let cleared_to = business_of(&e, "nongdan").await;
+    let fresh_to = business_of(&e, "hangxom").await;
+    let old = inquiry_to(&e, cleared_to).await;
+    let fresh = inquiry_to(&e, fresh_to).await;
+    e.t.db
+        .execute_unprepared(&format!(
+            "UPDATE inquiries SET status = 'closed', answered_on = now() WHERE id IN ({old}, {fresh});
+             UPDATE inquiries SET created_on = now() - interval '{} days',
+                                  answered_on = now() - interval '{} days'
+              WHERE id = {old}",
+            application::constants::INQUIRY_KEEP_DAYS + 1,
+            application::constants::INQUIRY_KEEP_DAYS
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        e.state
+            .usecases
+            .explore
+            .purge_old_inquiries(chrono::Utc::now())
+            .await
+            .unwrap(),
+        1
+    );
+
+    let res = send(
+        &e.router,
+        post("/reviews", &review_form(cleared_to, "5"), None),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::SEE_OTHER, "the quiet answer");
+    assert_eq!(
+        scalar(&e, "SELECT count(*)::text AS v FROM reviews").await,
+        "0",
+        "nothing stored from a cleared request"
+    );
+    let res = send(
+        &e.router,
+        post("/reviews", &review_form(fresh_to, "5"), None),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        scalar(
+            &e,
+            "SELECT coalesce(string_agg(inquiry_id::text, ','), '') AS v FROM reviews"
+        )
+        .await,
+        fresh.to_string(),
+        "the same phone's live request still reviews"
+    );
+    e.cleanup().await;
+}

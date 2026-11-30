@@ -22,5 +22,6 @@ tokio = { workspace = true, features = [
 async-trait.workspace    = true
 tower.workspace          = true
 regex.workspace          = true
+scraper.workspace        = true
 chrono.workspace         = true
 image.workspace          = true

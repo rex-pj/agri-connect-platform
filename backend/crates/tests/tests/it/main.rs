@@ -52,4 +52,5 @@ mod services_page;
 mod sessions;
 mod settings;
 mod supplies;
+mod ux_markup;
 mod zalo;

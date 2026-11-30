@@ -120,6 +120,7 @@ unicode-normalization = { version = "0.1", default-features = false, features = 
 regex = { version = "1", default-features = false, features = [
     "std", # test-only: template convention scans; ASCII patterns need nothing more
 ] }
+scraper = { version = "0.29", default-features = false } # test-only: it/ux_markup.rs reads rendered pages (no CLI, no error collection)
 
 jsonwebtoken = { version = "9", default-features = false } # HS256 only: PEM/ASN.1 support is not needed
 bcrypt = { version = "0.15", default-features = false, features = [

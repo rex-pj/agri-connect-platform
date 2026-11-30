@@ -183,9 +183,15 @@ pub const SEARCH_QUERY_MAX: usize = 100;
 pub const SEARCH_QUERY_MIN: usize = 2;
 /// How many searches that found nothing the report lists, most asked first.
 pub const UNMET_SEARCHES_SHOWN: usize = 10;
-/// The same search by the same visitor within this many seconds counts once
-/// (a reload, a back button).
-pub const SEARCH_REPEAT_SECS: u64 = 600;
+/// The same search (words and category) by the same visitor within this
+/// many seconds counts once, wherever it was made: a reload, a back button,
+/// a script nudging its point. Also the window of
+/// `SEARCHES_PER_VISITOR_PER_DAY`. A security limit, never a setting.
+pub const SEARCH_REPEAT_SECS: u64 = 24 * 3600;
+/// The most searches one visitor has recorded for the demand report in a
+/// day (`SEARCH_REPEAT_SECS`): a farmer makes a few; more is a script
+/// inflating the figures partners read. A security limit, never a setting.
+pub const SEARCHES_PER_VISITOR_PER_DAY: u32 = 30;
 
 // ── Partners ──────────────────────────────────────────────────────────────────
 pub const PARTNER_NAME_MAX: usize = 200;

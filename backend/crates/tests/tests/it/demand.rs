@@ -311,10 +311,18 @@ async fn searches_are_recorded_without_who_and_unmet_ones_are_listed() {
         get_page(&format!("/explore?location_id={cai_lay}"), None),
     )
     .await;
-    // A device position is filed under the commune it lies in.
+    // The same visitor near the same place by its device position: the
+    // same search, wherever made.
     send(
         &e.router,
         get_page("/explore?lat=10.4150&lng=106.0850", None),
+    )
+    .await;
+    // Another farmer's device position is filed under the commune it lies in.
+    send_from(
+        &e.router,
+        get_page("/explore?lat=10.4150&lng=106.0850", None),
+        [10, 0, 0, 9],
     )
     .await;
     searches_stored(&e, 7).await;
@@ -324,7 +332,7 @@ async fn searches_are_recorded_without_who_and_unmet_ones_are_listed() {
     assert_eq!(
         scalar(&e, "SELECT count(*)::text AS v FROM search_events").await,
         "7",
-        "no reload, no tab switch, no admin"
+        "no reload, no tab switch, no second place for one search, no admin"
     );
 
     assert_eq!(
@@ -529,5 +537,329 @@ async fn a_near_me_search_of_the_json_api_is_demand_too() {
         "2",
         "filed under the commune the phone is in"
     );
+    e.cleanup().await;
+}
+
+// One visitor cannot inflate the searches (docs/work/fix-search-inflation):
+// the same search counts once a day wherever it was made, and a visitor
+// records at most a day's cap of searches.
+
+/// The searches one visitor records in a day (AC-2), as a row count.
+const SEARCHES_PER_VISITOR_PER_DAY: i64 =
+    application::constants::SEARCHES_PER_VISITOR_PER_DAY as i64;
+
+/// The visitor of these tests, another one, and the one whose search marks
+/// that every search before it has landed.
+const VISITOR: [u8; 4] = [10, 0, 0, 1];
+const OTHER_VISITOR: [u8; 4] = [10, 0, 0, 2];
+const SENTINEL_VISITOR: [u8; 4] = [10, 9, 9, 9];
+const SENTINEL_WORDS: &str = "dau moc kiem tra";
+
+/// Two points by Cai Lậy, about a kilometre apart.
+const CAI_LAY_POINT: &str = "lat=10.4150&lng=106.0850";
+const NEAR_CAI_LAY_POINT: &str = "lat=10.4250&lng=106.0950";
+
+async fn count(e: &Env, sql: &str) -> i64 {
+    scalar(e, sql).await.parse().unwrap()
+}
+
+/// The searches stored once all those made before have landed: waits for
+/// `at_least` of them, then for a search by a fresh visitor made after them
+/// all, and counts the others.
+async fn settled_searches(e: &Env, at_least: i64) -> i64 {
+    searches_stored(e, at_least).await;
+    let sentinel = format!("/search?q={}", SENTINEL_WORDS.replace(' ', "+"));
+    send_from(&e.router, get_page(&sentinel, None), SENTINEL_VISITOR).await;
+    let landed =
+        format!("SELECT count(*)::text AS v FROM search_events WHERE query = '{SENTINEL_WORDS}'");
+    for _ in 0..100 {
+        if count(e, &landed).await > 0 {
+            return count(
+                e,
+                &format!(
+                    "SELECT count(*)::text AS v FROM search_events \
+                     WHERE query IS DISTINCT FROM '{SENTINEL_WORDS}'"
+                ),
+            )
+            .await;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("the sentinel search was not recorded");
+}
+
+/// Two active area presets: (first, second).
+async fn two_presets(e: &Env) -> (String, String) {
+    let ids = scalar(
+        e,
+        "SELECT string_agg(id::text, ',' ORDER BY display_order, id) AS v \
+         FROM (SELECT id, display_order FROM locations WHERE is_active \
+               ORDER BY display_order, id LIMIT 2) l",
+    )
+    .await;
+    let (a, b) = ids.split_once(',').expect("two active presets");
+    (a.to_owned(), b.to_owned())
+}
+
+/// A word search from `who`, answered as usual (it shows its words).
+async fn search_words(e: &Env, words: &str, who: [u8; 4]) {
+    let path = format!("/search?q={}", words.replace(' ', "+"));
+    let res = send_from(&e.router, get_page(&path, None), who).await;
+    assert_eq!(res.status(), StatusCode::OK, "{words}");
+    assert!(body_text(res).await.contains(words), "{words}");
+}
+
+/// The `n`th of a visitor's distinct searches.
+fn nth_words(n: i64) -> String {
+    format!("giong xoai {n}")
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_1_the_same_search_from_another_preset_counts_once() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let (category, _) = categories_of(&e, "service").await.remove(0);
+    let (a, b) = two_presets(&e).await;
+    for preset in [&a, &b, &a] {
+        let res = send_from(
+            &e.router,
+            get_page(
+                &format!("/explore?location_id={preset}&service_id={category}"),
+                None,
+            ),
+            VISITOR,
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::OK, "preset {preset}");
+    }
+    assert_eq!(
+        settled_searches(&e, 1).await,
+        1,
+        "one category searched from two presets is one search"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_2_the_same_search_from_another_point_counts_once() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let (category, _) = categories_of(&e, "service").await.remove(0);
+    let (preset, _) = two_presets(&e).await;
+    for place in [
+        CAI_LAY_POINT.to_owned(),
+        NEAR_CAI_LAY_POINT.to_owned(),
+        format!("location_id={preset}"),
+    ] {
+        let res = send_from(
+            &e.router,
+            get_page(&format!("/explore?{place}&service_id={category}"), None),
+            VISITOR,
+        )
+        .await;
+        assert_eq!(res.status(), StatusCode::OK, "{place}");
+    }
+    // The Mini App's near-me list, from yet another point.
+    let api = Request::get(format!(
+        "/api/explore/services?lat=10.4350&lng=106.1050&service_id={category}"
+    ))
+    .body(Body::empty())
+    .unwrap();
+    assert_eq!(
+        send_from(&e.router, api, VISITOR).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        settled_searches(&e, 1).await,
+        1,
+        "one category searched from three points and a preset is one search"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_3_the_same_words_again_count_once() {
+    let e = env_with_origin().await;
+    for words in ["may xoi lua", "MAY Xoi lua", "may xoi lua"] {
+        search_words(&e, words, VISITOR).await;
+    }
+    assert_eq!(settled_searches(&e, 1).await, 1, "the same words, once");
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_4_a_visitor_records_at_most_the_daily_cap() {
+    let e = env_with_origin().await;
+    for n in 1..=SEARCHES_PER_VISITOR_PER_DAY + 1 {
+        search_words(&e, &nth_words(n), VISITOR).await;
+    }
+    assert_eq!(
+        settled_searches(&e, SEARCHES_PER_VISITOR_PER_DAY).await,
+        SEARCHES_PER_VISITOR_PER_DAY,
+        "the cap is recorded, not one more"
+    );
+    assert_eq!(
+        count(
+            &e,
+            &format!(
+                "SELECT count(*)::text AS v FROM search_events WHERE query = '{}'",
+                nth_words(SEARCHES_PER_VISITOR_PER_DAY + 1)
+            )
+        )
+        .await,
+        0,
+        "the one past the cap is the one left out"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_5_the_cap_counts_every_kind_of_search() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    for n in 1..=SEARCHES_PER_VISITOR_PER_DAY {
+        search_words(&e, &nth_words(n), VISITOR).await;
+    }
+    // Past the cap, a near-me page and the Mini App's list still answer.
+    let page = send_from(
+        &e.router,
+        get_page(&format!("/explore?{CAI_LAY_POINT}"), None),
+        VISITOR,
+    )
+    .await;
+    assert_eq!(page.status(), StatusCode::OK);
+    let api = Request::get(format!("/api/explore/services?{NEAR_CAI_LAY_POINT}"))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        send_from(&e.router, api, VISITOR).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        settled_searches(&e, SEARCHES_PER_VISITOR_PER_DAY).await,
+        SEARCHES_PER_VISITOR_PER_DAY
+    );
+    assert_eq!(
+        count(
+            &e,
+            "SELECT count(*)::text AS v FROM search_events WHERE query IS NULL"
+        )
+        .await,
+        0,
+        "no near-me search past the cap"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_6_parallel_searches_cannot_pass_the_cap() {
+    let e = env_with_origin().await;
+    let mut all = tokio::task::JoinSet::new();
+    for n in 1..=SEARCHES_PER_VISITOR_PER_DAY + 1 {
+        let router = e.router.clone();
+        all.spawn(async move {
+            let path = format!("/search?q={}", nth_words(n).replace(' ', "+"));
+            send_from(&router, get_page(&path, None), VISITOR)
+                .await
+                .status()
+        });
+    }
+    while let Some(status) = all.join_next().await {
+        assert_eq!(status.unwrap(), StatusCode::OK);
+    }
+    assert_eq!(
+        settled_searches(&e, SEARCHES_PER_VISITOR_PER_DAY).await,
+        SEARCHES_PER_VISITOR_PER_DAY
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_7_another_visitor_is_counted_apart() {
+    let e = env_with_origin().await;
+    for n in 1..=SEARCHES_PER_VISITOR_PER_DAY + 1 {
+        search_words(&e, &nth_words(n), VISITOR).await;
+    }
+    search_words(&e, "hat giong lua", OTHER_VISITOR).await;
+    settled_searches(&e, SEARCHES_PER_VISITOR_PER_DAY + 1).await;
+    assert_eq!(
+        count(
+            &e,
+            "SELECT count(*)::text AS v FROM search_events WHERE query = 'hat giong lua'"
+        )
+        .await,
+        1,
+        "the other visitor's search is recorded"
+    );
+    assert_eq!(
+        count(
+            &e,
+            "SELECT count(*)::text AS v FROM search_events WHERE query LIKE 'giong xoai %'"
+        )
+        .await,
+        SEARCHES_PER_VISITOR_PER_DAY,
+        "the first visitor stays at the cap"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_8_a_repeat_left_out_does_not_use_the_cap() {
+    let e = env_with_origin().await;
+    for n in 1..SEARCHES_PER_VISITOR_PER_DAY {
+        search_words(&e, &nth_words(n), VISITOR).await;
+    }
+    search_words(&e, &nth_words(1), VISITOR).await;
+    search_words(&e, &nth_words(SEARCHES_PER_VISITOR_PER_DAY), VISITOR).await;
+    assert_eq!(
+        settled_searches(&e, SEARCHES_PER_VISITOR_PER_DAY).await,
+        SEARCHES_PER_VISITOR_PER_DAY,
+        "the last distinct search is the cap's last"
+    );
+    assert_eq!(
+        count(
+            &e,
+            &format!(
+                "SELECT count(*)::text AS v FROM search_events WHERE query = '{}'",
+                nth_words(SEARCHES_PER_VISITOR_PER_DAY)
+            )
+        )
+        .await,
+        1
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_9_a_failed_recording_never_fails_the_page() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    // Nowhere to write a search to.
+    exec(&e, "ALTER TABLE search_events RENAME TO search_events_away").await;
+    search_words(&e, "may xoi lua", VISITOR).await;
+    let page = send_from(
+        &e.router,
+        get_page(&format!("/explore?{CAI_LAY_POINT}"), None),
+        VISITOR,
+    )
+    .await;
+    assert_eq!(page.status(), StatusCode::OK);
+    let api = Request::get(format!("/api/explore/services?{CAI_LAY_POINT}"))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        send_from(&e.router, api, OTHER_VISITOR).await.status(),
+        StatusCode::OK
+    );
+    exec(&e, "ALTER TABLE search_events_away RENAME TO search_events").await;
     e.cleanup().await;
 }

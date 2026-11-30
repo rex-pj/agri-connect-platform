@@ -40,14 +40,15 @@ use crate::{
     catalogue::PERM_REPORT_DEMAND_READ,
     constants::{
         ADMIN_UNIT_SNAP_M, DEMAND_REPORT_MIN_COUNT, DEMAND_WEEKS, EVENT_KEEP_WEEKS,
-        SEARCH_QUERY_MAX, SEARCH_REPEAT_SECS, UNMET_SEARCHES_SHOWN, VN_UTC_OFFSET_SECS,
+        SEARCHES_PER_VISITOR_PER_DAY, SEARCH_QUERY_MAX, SEARCH_REPEAT_SECS, UNMET_SEARCHES_SHOWN,
+        VN_UTC_OFFSET_SECS,
     },
     hashing::sha256_hex,
     inputs::{SearchInput, SearchPlace, Visitor},
     outputs::{
         DemandAreaDto, DemandReportDto, DemandRowDto, DemandWeekDto, Figure, UnmetSearchDto,
     },
-    repeats::RepeatFilter,
+    repeats::{RepeatFilter, WindowCounter},
     settings::SettingsReader,
 };
 
@@ -94,6 +95,9 @@ pub struct DemandReportUseCase {
     /// Fingerprints of recent searches (hashed, in memory only) and when
     /// they were made: a repeat within `SEARCH_REPEAT_SECS` counts once.
     recent_searches: RepeatFilter,
+    /// How many searches each visitor had recorded in its day (hashed keys,
+    /// in memory only): at most `SEARCHES_PER_VISITOR_PER_DAY`.
+    searches_by_visitor: WindowCounter,
 }
 
 /// Everything `DemandReportUseCase` depends on, named so wiring cannot swap
@@ -115,6 +119,7 @@ impl DemandReportUseCase {
             admin_unit_repo: d.admin_unit_repo,
             settings: d.settings,
             recent_searches: RepeatFilter::default(),
+            searches_by_visitor: WindowCounter::default(),
         }
     }
 
@@ -188,15 +193,18 @@ impl DemandReportUseCase {
 
     /// Forgets the searches whose repeat window has passed (bounded memory).
     pub fn forget_old_searches(&self) {
-        self.recent_searches
-            .forget_older_than(std::time::Duration::from_secs(SEARCH_REPEAT_SECS));
+        let window = std::time::Duration::from_secs(SEARCH_REPEAT_SECS);
+        self.recent_searches.forget_older_than(window);
+        self.searches_by_visitor.forget_older_than(window);
     }
 
     /// Counts a visitor's search for the report, in the background: a page
     /// never waits for it nor fails on it. Words are trimmed, lowercased and
     /// capped; a search with no words, category or place is not one, nor is
-    /// a signed-in visitor's, nor the same search again by the same visitor
-    /// within `SEARCH_REPEAT_SECS`. Its area is the ward of the place.
+    /// a signed-in visitor's, nor the same words and category again by the
+    /// same visitor within `SEARCH_REPEAT_SECS` (from any place), nor any
+    /// past the visitor's `SEARCHES_PER_VISITOR_PER_DAY`: one script cannot
+    /// make the figures partners read. Its area is the ward of the place.
     pub fn record_search(&self, input: SearchInput) {
         let Visitor::Anonymous { key } = &input.visitor else {
             return;
@@ -215,18 +223,33 @@ impl DemandReportUseCase {
         {
             return;
         }
-        let place = match input.place {
-            SearchPlace::Preset(id) => format!("p{id}"),
-            SearchPlace::Point { lat, lng } => format!("{lat:.3},{lng:.3}"),
-            SearchPlace::Anywhere => String::new(),
-        };
+        let window = std::time::Duration::from_secs(SEARCH_REPEAT_SECS);
+        // Hashed: the counter never holds an address. With no client known
+        // there is no one to cap, as for the other per-client limits.
+        let visitor = (!key.is_empty()).then(|| sha256_hex(key));
+        // A slot is taken first (checked and counted in one step, so searches
+        // sent at once cannot pass the cap), so a visitor at the cap is let go
+        // before anything is remembered.
+        if let Some(visitor) = &visitor {
+            if !self
+                .searches_by_visitor
+                .take(visitor, window, SEARCHES_PER_VISITOR_PER_DAY)
+            {
+                return;
+            }
+        }
+        // The place is left out: the same words from another point are the
+        // same search.
         let fingerprint = sha256_hex(format!(
-            "{key}|{}|{:?}|{place}",
+            "{key}|{}|{:?}",
             query.as_deref().unwrap_or_default(),
             input.category_id
         ));
-        let window = std::time::Duration::from_secs(SEARCH_REPEAT_SECS);
         if !self.recent_searches.first_in_window(fingerprint, window) {
+            // A repeat costs no slot.
+            if let Some(visitor) = &visitor {
+                self.searches_by_visitor.give_back(visitor);
+            }
             return;
         }
         let this = self.clone();

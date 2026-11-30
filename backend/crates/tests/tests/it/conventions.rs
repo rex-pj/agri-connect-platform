@@ -742,3 +742,215 @@ fn tc_1_deploy_runs_only_for_a_push_in_this_repository() {
         broken.join("\n")
     );
 }
+
+/// B-2: `backend/deny.toml` (bans, licenses, sources) is enforced by CI, on
+/// every change and weekly like cargo audit, not only by hand. The tool is
+/// pinned: the cargo-deny action by a commit SHA, or cargo-deny by version.
+/// Advisories stay with cargo audit (chrono's advisory is open by decision).
+#[test]
+fn tc_2_ci_runs_cargo_deny_on_bans_licenses_and_sources() {
+    const WORKFLOW: &str = ".github/workflows/audit.yml";
+    let src = fs::read_to_string(crates_dir().join("../..").join(WORKFLOW)).unwrap();
+    let lines: Vec<&str> = src
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect();
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let checks_all = |words: &str| {
+        let words: Vec<&str> = words.split_whitespace().collect();
+        ["check", "bans", "licenses", "sources"]
+            .iter()
+            .all(|w| words.contains(w))
+    };
+    let mut found = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let text = line.trim_start().trim_start_matches("- ");
+        // A run step: `cargo deny … check bans licenses sources`, cargo-deny
+        // installed at a pinned version.
+        if let Some(at) = text.find("cargo deny") {
+            if checks_all(&text[at..]) {
+                let pinned = lines.iter().any(|l| {
+                    l.contains("cargo-deny")
+                        && (l.contains("--version") || l.contains("cargo-deny@"))
+                });
+                found.push((text.trim().to_string(), pinned));
+            }
+        }
+        // The action, with `command:` / `arguments:` in its `with:` block.
+        if let Some(reference) = text
+            .strip_prefix("uses:")
+            .map(str::trim)
+            .and_then(|u| u.strip_prefix("EmbarkStudios/cargo-deny-action@"))
+        {
+            let reference = reference.split_whitespace().next().unwrap_or("");
+            let mut words = String::new();
+            for l in &lines[i + 1..] {
+                if !l.trim().is_empty() && indent(l) <= indent(line) {
+                    break;
+                }
+                for key in ["command:", "arguments:"] {
+                    if let Some(v) = l.trim().strip_prefix(key) {
+                        words.push(' ');
+                        words.push_str(v);
+                    }
+                }
+            }
+            if checks_all(&words) {
+                let pinned =
+                    reference.len() == 40 && reference.chars().all(|c| c.is_ascii_hexdigit());
+                found.push((format!("cargo-deny-action@{reference}"), pinned));
+            }
+        }
+    }
+    assert!(
+        !found.is_empty(),
+        "{WORKFLOW} has no step running `cargo deny check bans licenses sources` \
+         (a run step, or EmbarkStudios/cargo-deny-action with that command)"
+    );
+    let unpinned: Vec<&String> = found.iter().filter(|(_, p)| !p).map(|(s, _)| s).collect();
+    assert!(
+        unpinned.is_empty(),
+        "{WORKFLOW}: cargo deny is not pinned (the action by a commit SHA, or cargo-deny \
+         installed with --version): {unpinned:?}"
+    );
+}
+
+// ── Logs ─────────────────────────────────────────────────────────────────────
+
+/// Each tracing macro call (`info!(`, `warn!(`, …) in `src` outside `//`
+/// comments: its first line (1-based) and its arguments up to the matching
+/// parenthesis.
+fn log_calls(src: &str) -> Vec<(usize, String)> {
+    let call = regex::Regex::new(r"\b(trace|debug|info|warn|error)!\(").unwrap();
+    let mut calls = Vec::new();
+    for m in call.find_iter(src) {
+        let before = &src[..m.start()];
+        let line_start = before.rsplit('\n').next().unwrap_or("");
+        if line_start.trim_start().starts_with("//") {
+            continue;
+        }
+        let line = before.matches('\n').count() + 1;
+        let mut depth = 1;
+        let mut end = src.len();
+        for (i, c) in src[m.end()..].char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                end = m.end() + i;
+                break;
+            }
+        }
+        calls.push((line, src[m.end()..end].to_string()));
+    }
+    calls
+}
+
+/// B-4: a recipient's address is personal data; the email adapters' log lines
+/// carry it masked (`mask_email`) or not at all, never in full. The address is
+/// the adapters' `to_email` (and `send`'s `to`).
+#[test]
+fn tc_4_email_logs_never_hold_a_recipient_address() {
+    const FILE: &str = "infrastructure/src/email_service.rs";
+    let src = fs::read_to_string(crates_dir().join(FILE)).unwrap();
+    let masked = regex::Regex::new(r"mask_email\([^()]*\)").unwrap();
+    let address = regex::Regex::new(r"\b(to_email|to)\b").unwrap();
+    let inline = regex::Regex::new(r"\{(to_email|to)[}:]").unwrap();
+    let literal = regex::Regex::new(r#""(\\.|[^"\\])*""#).unwrap();
+    let mut found = Vec::new();
+    for (line, args) in log_calls(&src) {
+        let args = masked.replace_all(&args, "");
+        // Field values (`to = to_email`, `%to`) and shorthand fields
+        // (`to_email`), string literals left out; a field's own name
+        // (`to = …`) is not the address.
+        let code = literal.replace_all(&args, "\"\"");
+        let leaks_field = code.split(',').any(|arg| {
+            let value = arg.split_once('=').map_or(arg, |(_, v)| v);
+            address.is_match(value)
+        });
+        // A message string capturing it (`"sent to {to_email}"`).
+        let leaks_text = inline.is_match(&args);
+        if leaks_field || leaks_text {
+            let shown = args.split_whitespace().collect::<Vec<_>>().join(" ");
+            found.push(format!("{FILE}:{line} logs the address: ({shown})"));
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "log the recipient masked (mask_email) or not at all:\n{}",
+        found.join("\n")
+    );
+}
+
+// ── Dependencies and capabilities ────────────────────────────────────────────
+
+/// B-5 (guard): the server never starts another program; nothing in it needs
+/// to, and a spawned process is a path from input to a shell.
+#[test]
+fn tc_5_production_crates_never_spawn_a_process() {
+    assert_absent(
+        &[
+            "domain",
+            "application",
+            "infrastructure",
+            "web",
+            "../migration",
+        ],
+        &[
+            // The spawning API only: `std::process::ExitCode` (main) and
+            // `std::process::id()` (a test's temporary folder) start nothing.
+            "process::Command",
+            "tokio::process",
+            "process::Child",
+            "process::Stdio",
+        ],
+        &[],
+        "the server must not spawn processes",
+    );
+}
+
+/// B-5 (guard): XML parsers are an attack surface (entities, depth); the only
+/// one allowed is quick-xml under object_store (the R2 / Cloud Storage answers).
+#[test]
+fn tc_6_only_object_store_pulls_in_an_xml_parser() {
+    const PARSERS: [&str; 3] = ["quick-xml", "xml-rs", "roxmltree"];
+    const ALLOWED: &str = "object_store";
+    let lock = fs::read_to_string(crates_dir().join("../Cargo.lock")).unwrap();
+    let mut found = Vec::new();
+    let mut packages = 0;
+    for package in lock.split("[[package]]").skip(1) {
+        let mut name = "";
+        let mut in_deps = false;
+        let mut deps = Vec::new();
+        for line in package.lines().map(str::trim) {
+            if let Some(n) = line.strip_prefix("name = ") {
+                name = n.trim_matches('"');
+            } else if line.starts_with("dependencies = [") {
+                in_deps = !line.ends_with(']');
+            } else if in_deps {
+                if line == "]" {
+                    in_deps = false;
+                } else {
+                    // `"quick-xml",` or `"quick-xml 0.38.0",`
+                    let dep = line.trim_matches(|c| c == '"' || c == ',');
+                    deps.push(dep.split(' ').next().unwrap_or(dep).to_string());
+                }
+            }
+        }
+        assert!(!name.is_empty(), "a Cargo.lock package without a name");
+        packages += 1;
+        for dep in deps {
+            if PARSERS.contains(&dep.as_str()) && name != ALLOWED {
+                found.push(format!("{name} depends on {dep}"));
+            }
+        }
+    }
+    assert!(packages > 100, "Cargo.lock read as {packages} packages");
+    assert!(
+        found.is_empty(),
+        "an XML parser is pulled in outside {ALLOWED}:\n{}",
+        found.join("\n")
+    );
+}

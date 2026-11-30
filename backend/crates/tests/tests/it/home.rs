@@ -174,3 +174,66 @@ async fn error_pages_sit_in_the_app_frame_without_an_account_menu() {
     assert!(!html.contains("footer-account"));
     assert!(!html.contains("Cần giúp đỡ?"));
 }
+
+/// B-3: every kind of response tells the browser which powerful features the
+/// site may use: geolocation for this site only (near me), nothing else. The
+/// header is the router's, so a page, the JSON API, an error and an asset
+/// must all carry it.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_3_every_response_carries_the_permissions_policy() {
+    const POLICY: &str = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()";
+    let e = Env::new().await;
+    let get = |uri: &str, accept: &str| {
+        Request::get(uri)
+            .header(header::ACCEPT, accept)
+            .body(Body::empty())
+            .unwrap()
+    };
+    const HTML: &str = "text/html,application/xhtml+xml";
+    const JSON: &str = "application/json";
+    let cases = [
+        ("the home page", get("/", HTML), StatusCode::OK),
+        (
+            "a JSON API answer",
+            get("/api/explore/categories", JSON),
+            StatusCode::OK,
+        ),
+        (
+            "the error page",
+            get("/khong-co-trang-nay", HTML),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "a JSON API error",
+            get("/api/does-not-exist", JSON),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            "a refused API call",
+            get("/api/users/me", JSON),
+            StatusCode::UNAUTHORIZED,
+        ),
+        (
+            "a static asset",
+            get("/static/css/app.css", "text/css"),
+            StatusCode::OK,
+        ),
+    ];
+    let mut missing = Vec::new();
+    for (kind, req, status) in cases {
+        let uri = req.uri().to_string();
+        let res = send(&e.router, req).await;
+        assert_eq!(res.status(), status, "{kind} ({uri})");
+        match res.headers().get("permissions-policy") {
+            Some(v) if v == POLICY => {}
+            other => missing.push(format!("{kind} ({uri}, {status}): {other:?}")),
+        }
+    }
+    e.t.cleanup().await;
+    assert!(
+        missing.is_empty(),
+        "responses without `permissions-policy: {POLICY}`:\n{}",
+        missing.join("\n")
+    );
+}

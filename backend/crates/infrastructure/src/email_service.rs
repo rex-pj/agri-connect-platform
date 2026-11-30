@@ -7,13 +7,27 @@ use application::{
     settings::SettingsReader,
 };
 use async_trait::async_trait;
-use domain::{Error, Result};
+use domain::{models::user::mask_email, Error, Result};
 use lettre::{
     message::{header::ContentType, Mailbox},
     transport::smtp::authentication::Credentials,
     AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor,
 };
 use tracing::{error, info, warn};
+
+/// Logs how sending `what` to `to_email` went. The address is masked, in
+/// the error text too (a relay's refusal often repeats it): the logs keep no
+/// one's full address.
+fn log_sent(outcome: std::result::Result<(), String>, to_email: &str, what: &str) {
+    let masked = mask_email(to_email);
+    match outcome {
+        Ok(()) => info!(to = %masked, what, "email sent"),
+        Err(e) => {
+            let reason = e.replace(to_email, &masked);
+            error!(to = %masked, what, error = %reason, "email failed");
+        }
+    }
+}
 
 /// `path` (starting with `/`) on the public origin, without a doubled slash.
 fn site_url(app_url: &str, path: &str) -> String {
@@ -211,10 +225,7 @@ impl SmtpEmailService {
             ],
         );
         let subject = fill(subject, &[("site", site)]);
-        match self.send(to_email, &subject, body).await {
-            Ok(()) => info!(to = to_email, what, "link email sent"),
-            Err(e) => error!(to = to_email, what, error = %e, "link email failed"),
-        }
+        log_sent(self.send(to_email, &subject, body).await, to_email, what);
     }
 
     async fn send(&self, to: &str, subject: &str, body: String) -> std::result::Result<(), String> {
@@ -251,10 +262,11 @@ impl EmailService for SmtpEmailService {
             ],
         );
         let subject = fill(&self.texts.reset_subject, &[("site", site)]);
-        match self.send(to_email, &subject, body).await {
-            Ok(()) => info!(to = to_email, "password-reset email sent"),
-            Err(e) => error!(to = to_email, error = %e, "password-reset email failed"),
-        }
+        log_sent(
+            self.send(to_email, &subject, body).await,
+            to_email,
+            "password-reset",
+        );
     }
 
     async fn send_email_verification(&self, to_email: &str, token: &str) {
@@ -291,30 +303,33 @@ impl EmailService for SmtpEmailService {
             ],
         );
         let subject = fill(&self.texts.changed_subject, &[("site", &site)]);
-        match self.send(to_email, &subject, body).await {
-            Ok(()) => info!(to = to_email, "email-changed notice sent"),
-            Err(e) => error!(to = to_email, error = %e, "email-changed notice failed"),
-        }
+        log_sent(
+            self.send(to_email, &subject, body).await,
+            to_email,
+            "email-changed",
+        );
     }
 
     async fn send_new_inquiry(&self, to_email: &str, notice: &InquiryNotice) {
         let site = self.site_name().await;
         let body = inquiry_body(&self.texts, &site, &self.app_url, notice);
         let subject = fill(&self.texts.inquiry_subject, &[("site", &site)]);
-        match self.send(to_email, &subject, body).await {
-            Ok(()) => info!(to = to_email, "new-inquiry email sent"),
-            Err(e) => error!(to = to_email, error = %e, "new-inquiry email failed"),
-        }
+        log_sent(
+            self.send(to_email, &subject, body).await,
+            to_email,
+            "new-inquiry",
+        );
     }
 
     async fn send_new_job(&self, to_email: &str, notice: &JobNotice) {
         let site = self.site_name().await;
         let body = job_body(&self.texts, &site, &self.app_url, notice);
         let subject = fill(&self.texts.job_subject, &[("site", &site)]);
-        match self.send(to_email, &subject, body).await {
-            Ok(()) => info!(to = to_email, "new-job email sent"),
-            Err(e) => error!(to = to_email, error = %e, "new-job email failed"),
-        }
+        log_sent(
+            self.send(to_email, &subject, body).await,
+            to_email,
+            "new-job",
+        );
     }
 }
 
@@ -334,20 +349,20 @@ impl LogEmailService {
 #[async_trait]
 impl EmailService for LogEmailService {
     async fn send_password_reset(&self, to_email: &str, token: &str) {
-        warn!(to = to_email, url = %reset_url(&self.app_url, token), "SMTP not configured; password-reset link logged instead of sent");
+        warn!(to = %mask_email(to_email), url = %reset_url(&self.app_url, token), "SMTP not configured; password-reset link logged instead of sent");
     }
 
     async fn send_email_verification(&self, to_email: &str, token: &str) {
-        warn!(to = to_email, url = %verify_url(&self.app_url, token), "SMTP not configured; email-confirmation link logged instead of sent");
+        warn!(to = %mask_email(to_email), url = %verify_url(&self.app_url, token), "SMTP not configured; email-confirmation link logged instead of sent");
     }
 
     async fn send_email_change(&self, to_email: &str, token: &str) {
-        warn!(to = to_email, url = %verify_url(&self.app_url, token), "SMTP not configured; email-change link logged instead of sent");
+        warn!(to = %mask_email(to_email), url = %verify_url(&self.app_url, token), "SMTP not configured; email-change link logged instead of sent");
     }
 
     async fn send_email_changed(&self, to_email: &str, masked_email: &str) {
         warn!(
-            to = to_email,
+            to = %mask_email(to_email),
             now = masked_email,
             "SMTP not configured; email-changed notice not sent"
         );
@@ -356,7 +371,7 @@ impl EmailService for LogEmailService {
     async fn send_new_inquiry(&self, to_email: &str, notice: &InquiryNotice) {
         // The farmer's phone number stays out of the log.
         warn!(
-            to = to_email,
+            to = %mask_email(to_email),
             inbox = %site_url(&self.app_url, &notice.inbox_path),
             "SMTP not configured; new-inquiry email not sent"
         );
@@ -365,7 +380,7 @@ impl EmailService for LogEmailService {
     async fn send_new_job(&self, to_email: &str, notice: &JobNotice) {
         // The farmer's phone number stays out of the log.
         warn!(
-            to = to_email,
+            to = %mask_email(to_email),
             jobs = %site_url(&self.app_url, &notice.jobs_path),
             "SMTP not configured; new-job email not sent"
         );

@@ -1064,6 +1064,14 @@ impl AppRouting {
                 header::REFERRER_POLICY,
                 HeaderValue::from_static("strict-origin-when-cross-origin"),
             ))
+            // Only near me asks the browser for anything (the position):
+            // every other powerful feature is off for this site and frames.
+            .layer(SetResponseHeaderLayer::if_not_present(
+                header::HeaderName::from_static("permissions-policy"),
+                HeaderValue::from_static(
+                    "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
+                ),
+            ))
             .layer(SetResponseHeaderLayer::if_not_present(
                 header::CONTENT_SECURITY_POLICY,
                 HeaderValue::from_static(

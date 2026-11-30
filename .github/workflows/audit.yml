@@ -36,6 +36,24 @@ jobs:
       # Ignored advisories, each with its reason: backend/.cargo/audit.toml.
       - run: cargo audit
 
+  deny:
+    name: cargo deny (bans, licenses, sources)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: backend
+          shared-key: deny
+      - run: cargo install cargo-deny --locked --version 0.22.2
+      # The rules: backend/deny.toml. Advisories stay with cargo audit above
+      # until chrono (unmaintained, RUSTSEC-2026-0543) is replaced.
+      - run: cargo deny check bans licenses sources
+
   npm:
     name: npm audit (${{ matrix.dir }})
     runs-on: ubuntu-24.04

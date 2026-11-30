@@ -19,6 +19,10 @@ backend/.env
 # Local uploads (UPLOAD_DIR default): user content, never committed
 backend/data/
 
+# dev-workflow work files (specs, test plans, reports, audits): local only
+docs/work/
+docs/audits/
+
 # IDE
 .vscode/settings.json
 .idea/

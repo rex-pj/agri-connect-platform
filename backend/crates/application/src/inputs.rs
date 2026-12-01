@@ -166,13 +166,20 @@ pub enum SearchPlace {
     Anywhere,
 }
 
-/// A search a visitor made, to count in the demand report.
+/// A search a visitor made, to count in the demand report: what was asked,
+/// as the page or the API got it. Whether it is a new search is the use
+/// case's to decide (`DemandUseCase::record_search`), never the caller's.
 pub struct SearchInput {
     pub query: String,
     pub category_id: Option<i32>,
     pub place: SearchPlace,
     pub results: i64,
     pub visitor: Visitor,
+    /// The page of results shown (1 for a list that is not paged).
+    pub page: i64,
+    /// Another view of a search already made: a tab switch, or a narrowing
+    /// to one sector.
+    pub refined: bool,
 }
 
 /// A location preset's boxes (create and edit alike). With a ward (`w28471`), a blank label takes the

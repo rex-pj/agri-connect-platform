@@ -1497,7 +1497,7 @@ impl ListPosition {
             .and_then(|s| statuses.iter().copied().find(|code| *code == s))
     }
 
-    /// The chips above a list filtered by status (`molecules/status_chips`):
+    /// The chips above a list filtered by status (`molecules/admin_search.html`):
     /// the whole list (`all`), then each status worded by `word`; each
     /// keeps the provider filter and goes back to the first page. `waiting`:
     /// the status still waiting for someone and how many are in it, counted
@@ -1647,8 +1647,6 @@ pub struct RangeField {
     pub max: String,
     pub from_hint: String,
     pub to_hint: String,
-    /// The boxes take days, not numbers.
-    pub date: bool,
 }
 
 /// A box of the toolbar for words, as the query parameter `name`.
@@ -1877,50 +1875,6 @@ impl SearchBox {
             max,
             from_hint,
             to_hint,
-            date: false,
-        });
-        self.refresh_reset();
-        self
-    }
-
-    /// Adds a day range as the query parameters `from_name` and `to_name`
-    /// (`label`: what is dated, "Begins").
-    pub fn date_ranged(
-        mut self,
-        locale: &Locale,
-        (from_name, to_name): (&'static str, &'static str),
-        label: String,
-    ) -> Self {
-        let from = self.position.param(from_name).unwrap_or_default();
-        let to = self.position.param(to_name).unwrap_or_default();
-        self.keep
-            .retain(|f| f.name != from_name && f.name != to_name);
-        self.cleared.extend([from_name, to_name]);
-        let (from_hint, to_hint) = (
-            locale.text("admin_search.from"),
-            locale.text("admin_search.to"),
-        );
-        for (name, value, hint) in [(from_name, &from, &from_hint), (to_name, &to, &to_hint)] {
-            if let Some(d) = ListPosition::day(value) {
-                let href = self.at(&self.position.without(name));
-                self.active.push(ActiveFilter {
-                    label: format!("{label}: {hint} {}", d.format("%d/%m/%Y")),
-                    href,
-                    link: None,
-                });
-                self.narrowed = true;
-                self.filters_on += 1;
-            }
-        }
-        self.ranges.push(RangeField {
-            min_name: from_name,
-            max_name: to_name,
-            label,
-            min: from,
-            max: to,
-            from_hint,
-            to_hint,
-            date: true,
         });
         self.refresh_reset();
         self

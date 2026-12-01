@@ -954,3 +954,232 @@ fn tc_6_only_object_store_pulls_in_an_xml_parser() {
         found.join("\n")
     );
 }
+
+// ── Leftovers ────────────────────────────────────────────────────────────────
+
+/// (path relative to `crates/`, contents) for every file under `dir` (relative
+/// to `crates/`) whose extension is one of `exts`.
+fn files_under(dir: &str, exts: &[&str]) -> Vec<(String, String)> {
+    fn walk(dir: &Path, exts: &[&str], out: &mut Vec<PathBuf>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, exts, out);
+            } else if path
+                .extension()
+                .is_some_and(|e| exts.iter().any(|x| e == *x))
+            {
+                out.push(path);
+            }
+        }
+    }
+    let root = crates_dir();
+    let mut files = Vec::new();
+    walk(&root.join(dir), exts, &mut files);
+    assert!(!files.is_empty(), "no {exts:?} files found under {dir}");
+    files
+        .into_iter()
+        .map(|p| {
+            let rel = p
+                .strip_prefix(&root)
+                .unwrap_or(&p)
+                .to_string_lossy()
+                .replace('\\', "/");
+            (rel, fs::read_to_string(&p).unwrap())
+        })
+        .collect()
+}
+
+/// The code that reads text and draws markup: `web`'s shipped Rust, its
+/// templates (Tera comments out), the islands' sources.
+fn page_code() -> Vec<(String, String)> {
+    let mut code: Vec<(String, String)> = sources("web")
+        .into_iter()
+        .map(|(f, s)| (f, shipped(&s)))
+        .collect();
+    code.extend(
+        templates()
+            .into_iter()
+            .map(|(f, s)| (format!("web/templates/{f}"), without_tera_comments(&s))),
+    );
+    code.extend(files_under("../islands/src", &["js", "ts", "svelte"]));
+    code
+}
+
+/// F-5 (guard): every `[text]` key of the locale files is read by the code.
+/// A key is read when it appears as a literal (`"section.name"`) in `web`'s
+/// shipped Rust, a template or an island, or when it belongs to a family the
+/// code builds at run time: `format!("role.{code}")` in Rust, `"role." ~ x`
+/// in a template. The families are taken from those expressions, so a new one
+/// needs no list here.
+#[test]
+fn tc_7_every_text_key_is_used() {
+    let vi = web::locale::Locale::vi().unwrap();
+    let en = web::locale::Locale::en().unwrap();
+    let keys: std::collections::BTreeSet<&str> = vi.text_keys().chain(en.text_keys()).collect();
+    assert!(
+        keys.len() > 100,
+        "the locale files read as {} keys",
+        keys.len()
+    );
+
+    let code = page_code();
+    let built = [
+        // Rust: `format!("role.{code}")`, `format!("settings.key.{}_hint", k)`
+        regex::Regex::new(r#"format!\(\s*"([a-z0-9_]+\.[a-z0-9_.]*)\{"#).unwrap(),
+        // Tera: `t(key="role." ~ code)`
+        regex::Regex::new(r#"["']([a-z0-9_]+\.[a-z0-9_.]*)["']\s*~"#).unwrap(),
+    ];
+    let families: std::collections::BTreeSet<String> = code
+        .iter()
+        .flat_map(|(_, src)| {
+            built
+                .iter()
+                .flat_map(|re| re.captures_iter(src).map(|c| c[1].to_string()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+
+    let unused: Vec<&str> = keys
+        .into_iter()
+        .filter(|k| {
+            let quoted = [format!("\"{k}\""), format!("'{k}'")];
+            !code
+                .iter()
+                .any(|(_, src)| quoted.iter().any(|q| src.contains(q.as_str())))
+                && !families.iter().any(|f| k.starts_with(f.as_str()))
+        })
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "[text] keys in web/locales/vi.toml or en.toml that no code reads (no literal \
+         in web/src, templates or islands/src, and no family built at run time: {}); \
+         remove them from both files:\n{}",
+        families.into_iter().collect::<Vec<_>>().join(" "),
+        unused.join("\n")
+    );
+}
+
+/// Every class a CSS file's selectors name, once, with the 1-based line of the
+/// first selector naming it and that selector. Comments, quoted strings and
+/// at-rule preludes (`@media …`) are skipped; declarations are never read.
+fn css_classes(css: &str) -> Vec<(String, usize, String)> {
+    let blank = |re: &str, s: &str| {
+        regex::Regex::new(re)
+            .unwrap()
+            .replace_all(s, |c: &regex::Captures| {
+                c[0].chars()
+                    .map(|ch| if ch == '\n' { '\n' } else { ' ' })
+                    .collect::<String>()
+            })
+            .into_owned()
+    };
+    let css = blank(r"(?s)/\*.*?\*/", css);
+    let css = blank(r#""[^"\n]*"|'[^'\n]*'"#, &css);
+    let prelude = regex::Regex::new(r"[^{}]*\{").unwrap();
+    let class = regex::Regex::new(r"\.(-?[A-Za-z_][A-Za-z0-9_-]*)").unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for m in prelude.find_iter(&css) {
+        let text = m.as_str().trim_end_matches('{');
+        if text.trim_start().starts_with('@') {
+            continue;
+        }
+        let leading = text.len() - text.trim_start().len();
+        let line = css[..m.start() + leading].matches('\n').count() + 1;
+        let selector = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        for c in class.captures_iter(text) {
+            if seen.insert(c[1].to_string()) {
+                out.push((c[1].to_string(), line, selector.clone()));
+            }
+        }
+    }
+    out
+}
+
+/// F-6 (guard): every class `static/css/app.css` styles is drawn by a
+/// template, `web`'s shipped Rust, an island or a script (ours, or a vendored
+/// one, which adds its own classes at run time). A class whose name is built
+/// from a variable is used when its prefix is: `class="badge--{{ tone }}"`,
+/// `"text-" ~ tone`, `format!("chip--{tone}")`, `pin-${kind}` in a JS
+/// template string; those prefixes are taken from the code. The one
+/// allow-list is Bootstrap's spacing utilities, re-scaled as a whole to the
+/// 17 px root on purpose.
+#[test]
+fn tc_8_every_css_class_is_used() {
+    // `.mt-3`, `.my-0`, `.ps-2`, `.p-4`, `.gap-1`, `.column-gap-2`, `.g-3`:
+    // the re-scale pins every step of the scale, used today or not.
+    let spacing_rescale =
+        regex::Regex::new(r"^(?:[mp][tbsexy]?|gap|column-gap|row-gap|g[xy]?)-[0-5]$").unwrap();
+
+    let css = fs::read_to_string(crates_dir().join("web/static/css/app.css")).unwrap();
+    let classes = css_classes(&css);
+    assert!(
+        classes.len() > 100,
+        "app.css read as {} classes",
+        classes.len()
+    );
+
+    let mut code = page_code();
+    code.extend(files_under("web/static/js", &["js"]));
+    code.extend(files_under("web/static/vendor", &["js"]));
+    let token = regex::Regex::new(r"[A-Za-z0-9_-]+").unwrap();
+    let tokens: std::collections::BTreeSet<&str> = code
+        .iter()
+        .flat_map(|(_, src)| token.find_iter(src).map(|m| m.as_str()))
+        .collect();
+    let built = [
+        // Tera: `"text-" ~ tone`
+        regex::Regex::new(r#"["']([A-Za-z][A-Za-z0-9_-]*[-_])["']\s*~"#).unwrap(),
+        // Rust: `format!("chip--{tone}")`; JS: `pin-${kind}`, `"pin-" + kind`
+        regex::Regex::new(r"([A-Za-z][A-Za-z0-9_-]*-)\{[^{]").unwrap(),
+        regex::Regex::new(r"([A-Za-z][A-Za-z0-9_-]*[-_])\$\{").unwrap(),
+        regex::Regex::new(r#"["']([A-Za-z][A-Za-z0-9_-]*-)["']\s*\+"#).unwrap(),
+    ];
+    let mut prefixes: std::collections::BTreeSet<&str> = code
+        .iter()
+        .flat_map(|(_, src)| {
+            built
+                .iter()
+                .flat_map(|re| {
+                    re.captures_iter(src)
+                        .map(|c| c.get(1).unwrap().as_str())
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    // Tera: `class="badge badge--{{ tone }}"`. Only inside a class attribute:
+    // `id="info-{{ code }}"` builds no class.
+    let in_markup = regex::Regex::new(r"([A-Za-z][A-Za-z0-9_-]*[-_])\{\{").unwrap();
+    let attribute = regex::Regex::new(r#"([A-Za-z][A-Za-z0-9_:-]*)="[^"]*$"#).unwrap();
+    for (file, src) in &code {
+        if !file.starts_with("web/templates/") {
+            continue;
+        }
+        for line in src.lines() {
+            for c in in_markup.captures_iter(line) {
+                let before = &line[..c.get(0).unwrap().start()];
+                if attribute.captures(before).is_some_and(|a| &a[1] == "class") {
+                    prefixes.insert(c.get(1).unwrap().as_str());
+                }
+            }
+        }
+    }
+
+    let unused: Vec<String> = classes
+        .into_iter()
+        .filter(|(name, _, _)| {
+            !tokens.contains(name.as_str())
+                && !prefixes.iter().any(|p| name.starts_with(p))
+                && !spacing_rescale.is_match(name)
+        })
+        .map(|(name, line, selector)| format!("app.css:{line}: .{name}  (in `{selector}`)"))
+        .collect();
+    assert!(
+        unused.is_empty(),
+        "classes web/static/css/app.css styles that no template, code or script draws; \
+         remove their rules (or the dead selector from a list):\n{}",
+        unused.join("\n")
+    );
+}

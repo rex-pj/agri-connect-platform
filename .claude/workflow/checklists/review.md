@@ -6,7 +6,7 @@ Project-only items, scored with the plugin's base and stack items. One item per 
 - [ ] AC-RV-02 - Access is never decided by comparing role names; a use case taking an `Actor` checks a permission first - read the use cases
 - [ ] AC-RV-03 - Middleware only finds the caller; handlers call `require_actor` and pass `&actor` on - read the handlers
 - [ ] AC-RV-04 - Side effects (emails, audit, cleanup) subscribe to domain events; use cases do not call them - read the use case
-- [ ] AC-RV-05 - "One definition" rules are called, not rewritten: `live_public`, `ward_code_at`, `notice_email`, `supply_in_sector` / `category_in_sector`, `OFFERS_THE_JOB`, `aggregate`, `build_board`, `list_sector` - grep the diff for the same condition
+- [ ] AC-RV-05 - "One definition" rules are called, not rewritten: `live_service` / `live_product` / `live_public`, `ward_code_at`, `notice_email`, `supply_in_sector` / `category_in_sector`, `OFFERS_THE_JOB`, `aggregate`, `build_board`, `list_sector` - grep the diff for the same condition
 - [ ] AC-RV-06 - The database counts, Rust never does: no window of rows loaded to count or pick from - read the queries
 - [ ] AC-RV-07 - What is derived from a position (`ward_code`) is written in the same statement as the position - read the writes
 - [ ] AC-RV-08 - No server-side cache added - read the diff

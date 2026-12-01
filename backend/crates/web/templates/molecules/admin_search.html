@@ -16,7 +16,7 @@
     The toolbar sends back every other criterion of the list (`s.keep`: the
     tab, the order, the status) and starts again at the first page. `s` is
     web::pages::admin::SearchBox, `placeholder` says what is searched,
-    `chips` are web::pages::admin::AdminTab (`status_chips`). -#}
+    `chips` are web::pages::admin::AdminTab (`ListPosition::state_chips` / `shared_state_chips`). -#}
 {% import "atoms/icon.html" as atoms %}
 {% macro admin_search(s, placeholder, chips="", chips_label="") -%}
 {% set has_options = s.picks or s.toggles or s.texts or s.ranges or s.dated %}
@@ -81,11 +81,11 @@
         {% for r in s.ranges %}
         <div class="admin-toolbar__item">
           <label class="admin-toolbar__caption" for="admin-{{ r.min_name }}">{{ r.label }}: {{ r.from_hint }}</label>
-          <input class="form-control" id="admin-{{ r.min_name }}" type="{% if r.date %}date{% else %}number{% endif %}"{% if not r.date %} min="0" inputmode="numeric"{% endif %} name="{{ r.min_name }}" value="{{ r.min }}" x-on:change="submit">
+          <input class="form-control" id="admin-{{ r.min_name }}" type="number" min="0" inputmode="numeric" name="{{ r.min_name }}" value="{{ r.min }}" x-on:change="submit">
         </div>
         <div class="admin-toolbar__item">
           <label class="admin-toolbar__caption" for="admin-{{ r.max_name }}">{{ r.label }}: {{ r.to_hint }}</label>
-          <input class="form-control" id="admin-{{ r.max_name }}" type="{% if r.date %}date{% else %}number{% endif %}"{% if not r.date %} min="0" inputmode="numeric"{% endif %} name="{{ r.max_name }}" value="{{ r.max }}" x-on:change="submit">
+          <input class="form-control" id="admin-{{ r.max_name }}" type="number" min="0" inputmode="numeric" name="{{ r.max_name }}" value="{{ r.max }}" x-on:change="submit">
         </div>
         {% endfor %}
         {% for g in s.toggles %}

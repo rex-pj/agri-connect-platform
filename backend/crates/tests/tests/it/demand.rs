@@ -863,3 +863,243 @@ async fn tc_9_a_failed_recording_never_fails_the_page() {
     exec(&e, "ALTER TABLE search_events_away RENAME TO search_events").await;
     e.cleanup().await;
 }
+
+// One rule for every entry (docs/work/fix-search-recording-rule): a search is
+// recorded on its first view only; paging, a tab switch and a narrowing to one
+// sector are views of a search already counted. Each "records none" case is
+// the only request of its visitor, so the repeat filter cannot hide a record.
+// On `/explore` a `tab=` is not a switch (other pages lead in with one): the
+// page passes no refinement, and the repeat filter makes a no-JS tab switch by
+// the same visitor one search.
+
+/// The words of these tests' typed searches.
+const RULE_WORDS: &str = "may xoi lua";
+
+/// `path` viewed by `who`: answered (a page past the end may redirect).
+async fn view(e: &Env, path: &str, who: [u8; 4]) {
+    let status = send_from(&e.router, get_page(path, None), who)
+        .await
+        .status();
+    assert!(
+        status.is_success() || status.is_redirection(),
+        "{path}: {status}"
+    );
+}
+
+/// The searches recorded once `paths`, viewed in turn by one fresh visitor,
+/// have settled.
+async fn recorded_by_views(e: &Env, paths: &[String]) -> i64 {
+    for path in paths {
+        view(e, path, VISITOR).await;
+    }
+    settled_searches(e, 0).await
+}
+
+/// The first area preset's near-me page, plus `extra` parameters.
+async fn explore_preset(e: &Env, extra: &str) -> String {
+    let (preset, _) = two_presets(e).await;
+    format!("/explore?location_id={preset}{extra}")
+}
+
+/// The first service category's page, plus `extra` parameters.
+async fn category_page(e: &Env, extra: &str) -> String {
+    let (id, slug) = categories_of(e, "service").await.remove(0);
+    format!("/services/category/{id}/{slug}{extra}")
+}
+
+fn typed(path: &str, extra: &str) -> String {
+    format!("{path}?q={}{extra}", RULE_WORDS.replace(' ', "+"))
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_10_explore_first_view_records_one() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let path = explore_preset(&e, "").await;
+    assert_eq!(recorded_by_views(&e, &[path]).await, 1);
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_11_explore_providers_tab_after_services_records_one_in_all() {
+    explore_tab_after_services_tab("providers").await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_12_explore_products_tab_after_services_records_one_in_all() {
+    explore_tab_after_services_tab("products").await;
+}
+
+/// The services tab of `/explore`, then the same with `tab`, by one visitor.
+async fn explore_tab_after_services_tab(tab: &str) {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let first = explore_preset(&e, "").await;
+    let switched = explore_preset(&e, &format!("&tab={tab}")).await;
+    assert_eq!(
+        recorded_by_views(&e, &[first, switched]).await,
+        1,
+        "a no-JS switch to the {tab} tab by the same visitor is one search"
+    );
+    e.cleanup().await;
+}
+
+/// A first view of `/explore` arriving on `tab` (a lead-in from another
+/// page), by a fresh visitor.
+async fn explore_first_view_on_tab(tab: &str) {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let path = explore_preset(&e, &format!("&tab={tab}")).await;
+    assert_eq!(
+        recorded_by_views(&e, &[path]).await,
+        1,
+        "a first view arriving on the {tab} tab is a search"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_13_explore_page_two_records_none() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    let path = explore_preset(&e, "&page=2").await;
+    assert_eq!(recorded_by_views(&e, &[path]).await, 0, "paging");
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_14_search_first_view_records_one() {
+    let e = env_with_origin().await;
+    assert_eq!(recorded_by_views(&e, &[typed("/search", "")]).await, 1);
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_15_search_services_tab_records_none() {
+    let e = env_with_origin().await;
+    assert_eq!(
+        recorded_by_views(&e, &[typed("/search", "&tab=services")]).await,
+        0,
+        "a tab switch is the search already counted"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_16_search_sector_narrowing_records_none() {
+    let e = env_with_origin().await;
+    assert_eq!(
+        recorded_by_views(&e, &[typed("/search", "&sector=crop")]).await,
+        0,
+        "a narrowing to one sector is the search already counted"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_17_search_page_two_records_none() {
+    let e = env_with_origin().await;
+    assert_eq!(
+        recorded_by_views(&e, &[typed("/search", "&page=2")]).await,
+        0,
+        "paging"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_18_category_first_view_records_one() {
+    let e = env_with_origin().await;
+    let path = category_page(&e, "").await;
+    assert_eq!(recorded_by_views(&e, &[path]).await, 1);
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_19_category_page_two_records_none() {
+    let e = env_with_origin().await;
+    let path = category_page(&e, "?page=2").await;
+    assert_eq!(recorded_by_views(&e, &[path]).await, 0, "paging");
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_20_services_first_view_records_one() {
+    let e = env_with_origin().await;
+    assert_eq!(recorded_by_views(&e, &[typed("/services", "")]).await, 1);
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_21_services_page_two_records_none() {
+    let e = env_with_origin().await;
+    assert_eq!(
+        recorded_by_views(&e, &[typed("/services", "&page=2")]).await,
+        0,
+        "paging"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_22_json_near_me_records_one_per_call() {
+    let e = env_with_origin().await;
+    load_admin_units(&e).await;
+    // The list has no pages: every call is a first view. Two farmers ask.
+    for who in [VISITOR, OTHER_VISITOR] {
+        let api = Request::get(format!("/api/explore/services?{CAI_LAY_POINT}"))
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(
+            send_from(&e.router, api, who).await.status(),
+            StatusCode::OK
+        );
+    }
+    assert_eq!(settled_searches(&e, 2).await, 2, "one per call");
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_23_explore_first_view_on_providers_tab_records_one() {
+    explore_first_view_on_tab("providers").await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_24_explore_first_view_on_products_tab_records_one() {
+    explore_first_view_on_tab("products").await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_25_services_sector_narrowing_records_none() {
+    let e = env_with_origin().await;
+    assert_eq!(
+        recorded_by_views(&e, &[typed("/services", "&sector=crop")]).await,
+        0,
+        "a narrowing to one sector is the search already counted"
+    );
+    e.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_26_providers_first_view_records_one() {
+    let e = env_with_origin().await;
+    assert_eq!(recorded_by_views(&e, &[typed("/providers", "")]).await, 1);
+    e.cleanup().await;
+}

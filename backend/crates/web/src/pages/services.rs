@@ -61,20 +61,18 @@ pub(super) struct ListState {
 }
 
 impl ListState {
-    /// The search this list is, for the demand report: its words and
-    /// category on the first page (later pages are the same search, and so
-    /// is narrowing it to a sector: the report takes what all sectors hold).
-    pub fn search(&self, results: i64, visitor: Visitor) -> Option<SearchInput> {
-        (self.page <= 1
-            && self.sector.is_none()
-            && (!self.search.is_empty() || self.service_id.is_some()))
-        .then(|| SearchInput {
+    /// The search this list is, for the demand report: its words, category
+    /// and page, and whether it is narrowed to a sector.
+    pub fn search(&self, results: i64, visitor: Visitor) -> SearchInput {
+        SearchInput {
             query: self.search.clone(),
             category_id: self.service_id,
             place: SearchPlace::Anywhere,
             results,
             visitor,
-        })
+            page: self.page,
+            refined: self.sector.is_some(),
+        }
     }
 
     /// A category that is not among `categories` (hidden, or a product's) is
@@ -285,9 +283,10 @@ pub async fn list(
     let result = explore
         .browse_services(list.params(shell.sector.as_deref()))
         .await?;
-    if let Some(search) = list.search(result.total, visitor(&shell, ip.as_ref().map(|e| &e.0))) {
-        state.usecases.demand.record_search(search);
-    }
+    state
+        .usecases
+        .demand
+        .record_search(list.search(result.total, visitor(&shell, ip.as_ref().map(|e| &e.0))));
 
     let path = url("services", &[])?;
     let kept = list.kept();
@@ -354,15 +353,15 @@ pub async fn category(
         })
         .await?;
 
-    if page_number <= 1 {
-        state.usecases.demand.record_search(SearchInput {
-            query: String::new(),
-            category_id: Some(id),
-            place: SearchPlace::Anywhere,
-            results: result.total,
-            visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
-        });
-    }
+    state.usecases.demand.record_search(SearchInput {
+        query: String::new(),
+        category_id: Some(id),
+        place: SearchPlace::Anywhere,
+        results: result.total,
+        visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
+        page: page_number,
+        refined: false,
+    });
     if let Some(redirect) = past_the_end(&canonical, &[], result.page, result.total_pages) {
         return redirect;
     }

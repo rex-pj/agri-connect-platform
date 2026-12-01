@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use sea_orm::{
     sea_query::{Asterisk, Expr, Func, IntoIden, Order, Query, SelectStatement, SimpleExpr},
     ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, FromQueryResult,
-    PaginatorTrait, QueryFilter, StatementBuilder, TransactionTrait,
+    PaginatorTrait, QueryFilter, QuerySelect, QueryTrait, StatementBuilder, TransactionTrait,
 };
 use tracing::error;
 
@@ -23,6 +23,7 @@ use domain::{
 
 use crate::{
     entities::{business, job_post, location, service, service_type as category, user},
+    repositories::service_repository::live_service,
     search::admin_job_search,
     sql::{
         advisory_xact_lock, business_location, distance, geography_from_text, live_owner_on,
@@ -75,30 +76,22 @@ fn job_location() -> SimpleExpr {
     Expr::col((job_post::Entity, Geo::Location)).into()
 }
 
-/// A live service of the business in the job's category, in a shown
-/// category: what makes a provider one to tell (OFFERS_THE_JOB).
+/// A live service (`live_service`) of the business in the job's category:
+/// what makes a provider one to tell (OFFERS_THE_JOB).
 fn offers_the_job() -> SimpleExpr {
     Expr::exists(
-        Query::select()
+        live_service(service::Entity::find())
+            .select_only()
             .expr(Expr::val(1))
-            .from(service::Entity)
-            .inner_join(
-                category::Entity,
-                Expr::col((category::Entity, category::Column::Id))
-                    .equals((service::Entity, service::Column::ServiceTypeId))
-                    .and(Expr::col((category::Entity, category::Column::IsActive)).eq(true)),
-            )
-            .and_where(
+            .filter(
                 Expr::col((service::Entity, service::Column::BusinessId))
                     .equals((business::Entity, business::Column::Id)),
             )
-            .and_where(
+            .filter(
                 Expr::col((service::Entity, service::Column::ServiceTypeId))
                     .equals((job_post::Entity, job_post::Column::ServiceTypeId)),
             )
-            .and_where(Expr::col((service::Entity, service::Column::IsActive)).eq(true))
-            .and_where(Expr::col((service::Entity, service::Column::DeletedAt)).is_null())
-            .to_owned(),
+            .into_query(),
     )
 }
 

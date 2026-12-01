@@ -48,7 +48,7 @@ agri-connect-platform/
 - **Serialization:** Serde + serde_json; toml for the locale files
 - **Validation:** our own rules (`application/src/validation.rs`, collected with `domain::Validation`); no validation crate
 - **Logging:** tracing + tracing-subscriber
-- **Error handling:** thiserror 2 (`domain::Error`)
+- **Error handling:** one hand-written `domain::Error` (an `ErrorCode` each); thiserror 2 only for startup errors (`web/src/startup.rs`)
 - **IDs:** integer keys; UUID v4 only for uploaded files
 - **Config:** environment variables read in `web/src/startup.rs`, `.env` through dotenvy; no config crate
 - **Versions:** every third-party version and kept feature is in `backend/Cargo.toml` `[workspace.dependencies]`, the one place to change them

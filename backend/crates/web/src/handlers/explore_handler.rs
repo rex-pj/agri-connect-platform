@@ -94,7 +94,8 @@ fn visitor_of(viewer: &Viewer, ip: Option<&ClientIp>) -> Visitor {
 /// A near-me search of the JSON API (the Zalo Mini App's): demand in that
 /// area, found or not, recorded like the near-me page's. Asking for the
 /// providers and the services of one place is one search (the repeat
-/// filter), as is asking again.
+/// filter), as is asking again. The list is not paged: every call is a
+/// first view.
 fn record_near(state: &AppState, geo: &GeoSearchParams, results: usize, visitor: Visitor) {
     state.usecases.demand.record_search(SearchInput {
         query: String::new(),
@@ -105,6 +106,8 @@ fn record_near(state: &AppState, geo: &GeoSearchParams, results: usize, visitor:
         },
         results: i64::try_from(results).unwrap_or(i64::MAX),
         visitor,
+        page: 1,
+        refined: false,
     });
 }
 

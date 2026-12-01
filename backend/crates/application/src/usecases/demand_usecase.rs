@@ -199,30 +199,21 @@ impl DemandReportUseCase {
     }
 
     /// Counts a visitor's search for the report, in the background: a page
-    /// never waits for it nor fails on it. Words are trimmed, lowercased and
-    /// capped; a search with no words, category or place is not one, nor is
-    /// a signed-in visitor's, nor the same words and category again by the
+    /// never waits for it nor fails on it. Only a new search counts
+    /// (`new_search`; words trimmed, lowercased and capped); not a
+    /// signed-in visitor's, nor the same words and category again by the
     /// same visitor within `SEARCH_REPEAT_SECS` (from any place), nor any
     /// past the visitor's `SEARCHES_PER_VISITOR_PER_DAY`: one script cannot
     /// make the figures partners read. Its area is the ward of the place.
+    /// Every page and the JSON API call it alike, saying what was asked.
     pub fn record_search(&self, input: SearchInput) {
         let Visitor::Anonymous { key } = &input.visitor else {
             return;
         };
-        let query: String = input
-            .query
-            .trim()
-            .to_lowercase()
-            .chars()
-            .take(SEARCH_QUERY_MAX)
-            .collect();
-        let query = (!query.is_empty()).then_some(query);
-        if query.is_none()
-            && input.category_id.is_none()
-            && matches!(input.place, SearchPlace::Anywhere)
-        {
+        let Some(query) = new_search(&input) else {
             return;
-        }
+        };
+        let query = (!query.is_empty()).then_some(query);
         let window = std::time::Duration::from_secs(SEARCH_REPEAT_SECS);
         // Hashed: the counter never holds an address. With no client known
         // there is no one to cap, as for the other per-client limits.
@@ -290,6 +281,29 @@ impl DemandReportUseCase {
             .await?
             .map(|w| w.code))
     }
+}
+
+/// Whether a search counts as a new one for the report, and its words
+/// (trimmed, lowercased, capped; empty for none). The one rule, for every
+/// page and the JSON API: only a search's first view counts (its first
+/// page, not a tab switch nor a narrowing to one sector: the report takes
+/// what all sectors hold), and only a search of something (words, a
+/// category or a place).
+fn new_search(input: &SearchInput) -> Option<String> {
+    if input.page > 1 || input.refined {
+        return None;
+    }
+    let query: String = input
+        .query
+        .trim()
+        .to_lowercase()
+        .chars()
+        .take(SEARCH_QUERY_MAX)
+        .collect();
+    let of_something = !query.is_empty()
+        || input.category_id.is_some()
+        || !matches!(input.place, SearchPlace::Anywhere);
+    of_something.then_some(query)
 }
 
 fn vn() -> Result<FixedOffset> {
@@ -796,6 +810,49 @@ mod tests {
     use super::*;
     use crate::admin_units::tests::units;
     use crate::constants::STEADY_WEEKLY_LEADS_DEFAULT;
+
+    fn asked(query: &str, category_id: Option<i32>, place: SearchPlace) -> SearchInput {
+        SearchInput {
+            query: query.to_owned(),
+            category_id,
+            place,
+            results: 0,
+            visitor: Visitor::Anonymous {
+                key: "1.2.3.4".to_owned(),
+            },
+            page: 1,
+            refined: false,
+        }
+    }
+
+    #[test]
+    fn only_the_first_view_of_a_search_of_something_counts() {
+        let first = asked("  May XOI ", None, SearchPlace::Anywhere);
+        assert_eq!(new_search(&first).as_deref(), Some("may xoi"));
+        assert_eq!(
+            new_search(&asked("", Some(3), SearchPlace::Anywhere)).as_deref(),
+            Some("")
+        );
+        assert_eq!(
+            new_search(&asked("", None, SearchPlace::Preset(7))).as_deref(),
+            Some("")
+        );
+        assert_eq!(new_search(&asked("  ", None, SearchPlace::Anywhere)), None);
+        let paged = SearchInput {
+            page: 2,
+            ..asked("may xoi", Some(3), SearchPlace::Preset(7))
+        };
+        assert_eq!(
+            new_search(&paged),
+            None,
+            "paging is the search already counted"
+        );
+        let refined = SearchInput {
+            refined: true,
+            ..asked("may xoi", Some(3), SearchPlace::Preset(7))
+        };
+        assert_eq!(new_search(&refined), None, "a tab switch or a sector");
+    }
 
     fn at(y: i32, m: u32, d: u32, h: u32) -> DateTime<Utc> {
         Utc.with_ymd_and_hms(y, m, d, h, 0, 0)

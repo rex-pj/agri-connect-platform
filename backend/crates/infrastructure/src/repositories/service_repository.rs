@@ -202,15 +202,21 @@ struct GeoServiceRow {
     distance_m: f64,
 }
 
-/// The joins and conditions that make a service public: shown and not
-/// deleted, in a shown category, offered by a live business.
-pub(crate) fn live_public(query: Select<ServiceEntity>) -> Select<ServiceEntity> {
+/// A service farmers may see, whoever offers it: shown and not deleted, in
+/// a shown service type (joined). The one definition; `live_public` adds the
+/// business.
+pub(crate) fn live_service(query: Select<ServiceEntity>) -> Select<ServiceEntity> {
     query
-        .join(JoinType::InnerJoin, service::Relation::Business.def())
         .join(JoinType::InnerJoin, service::Relation::ServiceType.def())
         .filter(service::Column::IsActive.eq(true))
         .filter(service::Column::DeletedAt.is_null())
         .filter(category::Column::IsActive.eq(true))
+}
+
+/// The joins and conditions that make a service public: a live service
+/// (`live_service`) offered by a live business.
+pub(crate) fn live_public(query: Select<ServiceEntity>) -> Select<ServiceEntity> {
+    live_service(query.join(JoinType::InnerJoin, service::Relation::Business.def()))
         .filter(business::Column::IsActive.eq(true))
         .filter(business::Column::DeletedAt.is_null())
 }

@@ -226,17 +226,15 @@ pub async fn show(
     let service_total = found.as_ref().map_or(0, |f| f.services.total);
     let product_total = found.as_ref().map_or(0, |f| f.products.total);
     let provider_total = found.as_ref().map_or(0, |f| f.providers.total);
-    // Only the first visit of a search counts, not a tab switch nor a
-    // narrowing to one sector: the demand report takes what all sectors hold.
-    if found.is_some() && query.tab.trim().is_empty() && sector.is_none() {
-        state.usecases.demand.record_search(SearchInput {
-            query: q.clone(),
-            category_id: None,
-            place: SearchPlace::Anywhere,
-            results: service_total + product_total + provider_total,
-            visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
-        });
-    }
+    state.usecases.demand.record_search(SearchInput {
+        query: q.clone(),
+        category_id: None,
+        place: SearchPlace::Anywhere,
+        results: service_total + product_total + provider_total,
+        visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
+        page: page_no,
+        refined: !query.tab.trim().is_empty() || sector.is_some(),
+    });
     // This search on one kind's tab (its `page`, when past the first).
     let tab_href = |t: Tab, page: i64| {
         let page = if page > 1 {

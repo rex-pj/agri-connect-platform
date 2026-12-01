@@ -288,23 +288,25 @@ pub async fn show(
             if let Some(redirect) = past_the_end(&path, &borrowed, chosen.0, chosen.1) {
                 return redirect;
             }
-            // A near-me search is demand in that area, found or not; paging
-            // through its results is not a new search.
-            if page_no <= 1 {
-                state.usecases.demand.record_search(SearchInput {
-                    query: String::new(),
-                    category_id: service_id,
-                    place: match p {
-                        Position::Preset(l) => SearchPlace::Preset(l.id),
-                        Position::Device { lat, lng, .. } => SearchPlace::Point {
-                            lat: *lat,
-                            lng: *lng,
-                        },
+            // A near-me search is demand in that area, found or not. A `tab=`
+            // is no switch here: the directory and supplies pages lead in
+            // with one, and every link of this page keeps it; a switch
+            // without JS repeats the same search (the repeat filter).
+            state.usecases.demand.record_search(SearchInput {
+                query: String::new(),
+                category_id: service_id,
+                place: match p {
+                    Position::Preset(l) => SearchPlace::Preset(l.id),
+                    Position::Device { lat, lng, .. } => SearchPlace::Point {
+                        lat: *lat,
+                        lng: *lng,
                     },
-                    results: services.total + providers.total + products.total,
-                    visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
-                });
-            }
+                },
+                results: services.total + providers.total + products.total,
+                visitor: visitor(&shell, ip.as_ref().map(|e| &e.0)),
+                page: page_no,
+                refined: false,
+            });
             // The area's sponsored providers come first on the first page,
             // labelled, taken from that page's rows; the rest keep their
             // order, so no service shows twice across the pages.

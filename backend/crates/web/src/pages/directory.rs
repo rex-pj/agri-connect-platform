@@ -55,9 +55,10 @@ pub async fn list(
     let result = explore
         .browse_providers(list.params(shell.sector.as_deref()))
         .await?;
-    if let Some(search) = list.search(result.total, visitor(&shell, ip.as_ref().map(|e| &e.0))) {
-        state.usecases.demand.record_search(search);
-    }
+    state
+        .usecases
+        .demand
+        .record_search(list.search(result.total, visitor(&shell, ip.as_ref().map(|e| &e.0))));
 
     let path = url("providers", &[])?;
     let kept = list.kept();

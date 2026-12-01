@@ -199,9 +199,6 @@ body {
   box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.15);
 }
 /* Bootstrap's own size utilities follow the type scale. */
-.fs-4 {
-  font-size: var(--fs-xl) !important;
-}
 .fs-5 {
   font-size: var(--fs-lg) !important;
 }
@@ -2255,15 +2252,6 @@ body:has(.app-nav__search-row.open) .app-main {
 .detail-card__head .detail-card__title {
   margin-bottom: 0;
 }
-/* A second part inside a card ("other services" under the provider). */
-.detail-card__subtitle {
-  margin: var(--sp-4) 0 var(--sp-1);
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--hairline);
-  color: var(--text2);
-  font-size: var(--fs-base);
-  font-weight: 700;
-}
 .detail-card__text {
   margin: 0;
   color: var(--text);
@@ -4127,9 +4115,6 @@ summary.acct-item__row:focus-visible {
 .ash-content textarea.form-control {
   min-height: 96px;
 }
-.ash-content .input-group-text {
-  font-size: var(--admin-text);
-}
 .ash-content .form-label,
 .ash-content .form-check-label {
   font-size: var(--admin-text);
@@ -5190,8 +5175,9 @@ summary.acct-item__row:focus-visible {
   min-height: 36px;
   border-radius: 10px;
 }
-/* The status chips above a list (molecules/status_chips.html): one row that
-   scrolls sideways on a narrow phone rather than wrapping. */
+/* The status chips above a list (the chips row of
+   molecules/admin_search.html): one row that scrolls sideways on a narrow
+   phone rather than wrapping. */
 .admin-chips {
   display: flex;
   gap: 8px;
@@ -5663,21 +5649,6 @@ summary.acct-item__row:focus-visible {
   .price-strip .price-line:nth-last-child(2):nth-child(odd) {
     border-bottom: 0;
   }
-}
-
-/* ── Icons Font Awesome lacks ─────────────────────────────────────────────── */
-/* Drawn as files (img/icons/) and painted in the text colour through a mask,
- * so `fa-solid fa-pig` sits, sizes and colours like any Font Awesome icon
- * (a category icon is typed as such a class). */
-.fa-pig::before {
-  content: "";
-  display: inline-block;
-  width: 1.15em;
-  height: 1em;
-  background-color: currentColor;
-  -webkit-mask: url("../img/icons/pig.svg") center / contain no-repeat;
-  mask: url("../img/icons/pig.svg") center / contain no-repeat;
-  vertical-align: -0.125em;
 }
 
 /* ── Form icons ──────────────────────────────────────────────────────────── */
@@ -6277,32 +6248,6 @@ summary.acct-item__row:focus-visible {
   margin-left: var(--sp-3);
   font-size: var(--fs-sm);
 }
-/* The hub's links: one large row each. */
-.info-links {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.info-links__item {
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-2) 0;
-  border-bottom: 1px solid var(--hairline);
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-.info-links li:last-child .info-links__item {
-  border-bottom: 0;
-}
-.info-links__item > span:first-of-type {
-  flex: 1;
-}
-.info-links__go {
-  color: var(--muted);
-}
 .info-versions {
   margin: 0;
   padding: 0;
@@ -6314,12 +6259,6 @@ summary.acct-item__row:focus-visible {
 }
 .info-versions li:last-child {
   border-bottom: 0;
-}
-/* The admin's Markdown box: room to write a policy. */
-.markdown-box {
-  min-height: 20rem;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
 }
 
 /* The line under a farmer's form naming the personal data policy. */
@@ -6428,27 +6367,10 @@ summary.acct-item__row:focus-visible {
     height: 120px;
   }
 }
-.article-cover {
-  width: 100%;
-  max-height: 22rem;
-  margin-bottom: var(--sp-3);
-  border-radius: 12px;
-  object-fit: cover;
-}
-.article-meta {
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
 .article-summary {
   color: var(--text2);
   font-size: 1.05rem;
   font-weight: 600;
-}
-.article-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2);
-  margin-top: var(--sp-4);
 }
 
 /* ── The Markdown editor (organisms/markdown_editor.html) ───────────────── */

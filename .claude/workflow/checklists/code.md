@@ -5,7 +5,7 @@ Project-only items, scored with the plugin's base and stack items. One item per 
 ## Architecture
 - [ ] AC-CQ-01 - The "DDD / Layer Integrity Rules" of `backend/CLAUDE.md` hold in every file, not only recent ones: use cases import only domain, ports and repository traits; Sea-ORM, `jsonwebtoken`, `bcrypt` only in infrastructure; handlers and pages hold no business rule - `it/conventions.rs` covers part; grep the rest
 - [ ] AC-CQ-02 - Each "the one definition" the docs name is the only implementation of its rule (`live_public`, `ward_code_at`, `notice_email`, `supply_in_sector`, `category_in_sector`, `OFFERS_THE_JOB`, `aggregate`, `build_board`, `list_sector`, `sha256_hex`, `display_name`, `mask_email`) - grep for the same condition elsewhere
-- [ ] AC-CQ-03 - Templates sit at the right atomic level (atoms compose nothing, molecules only atoms, organisms atoms and molecules, pages the rest) - read each template's includes and imports
+- [ ] AC-CQ-03 - Templates sit at the right atomic level (atoms compose nothing but `atoms/icon.html`, molecules only atoms, organisms atoms and molecules, pages the rest) - read each template's includes and imports
 
 ## Leftovers (each a candidate for a convention test)
 - [ ] AC-CQ-04 - Locale keys in `vi.toml` / `en.toml` that no template `t(key=…)` and no Rust `text(…)` / `text_with(…)` / `Worded` / error code uses - list the keys, grep each (dynamic keys such as `role.<code>`, `permission.<key>`, `audit.<code>`, `features.<code>` are built at run time: check their families, not each key)

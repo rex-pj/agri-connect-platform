@@ -36,7 +36,7 @@ pub struct AdminProduct {
 
 impl AdminProduct {
     /// On the public pages: shown, its business on, its type shown (the
-    /// product repository's public query, read back for one row).
+    /// product repository's `live_public`, read back for one row).
     pub fn is_public(&self) -> bool {
         self.is_active && self.business_active && self.category_active
     }

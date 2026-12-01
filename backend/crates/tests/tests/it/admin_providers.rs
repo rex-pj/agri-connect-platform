@@ -4,8 +4,8 @@
 
 use axum::http::{header, StatusCode};
 use integration_tests::{
-    body_text, env_with_origin, get_page, install_admin, load_admin_units, post_form,
-    register_provider, send, sign_in, Env,
+    body_text, categories_of, env_with_origin, get_page, install_admin, load_admin_units,
+    post_form, register_provider, send, sign_in, Env,
 };
 use sea_orm::{ConnectionTrait, Statement};
 
@@ -601,5 +601,129 @@ async fn a_managing_account_is_removed_behind_a_confirmation() {
     )
     .await;
     assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    e.cleanup().await;
+}
+
+/// A provider named `name` with one shown, not deleted offer: a supply
+/// (`kind` "product") or a service (`kind` "service") of type `type_id`.
+/// Returns the provider's id.
+async fn provider_with_one_offer(e: &Env, name: &str, kind: &str, type_id: i32) -> String {
+    let id = scalar(
+        e,
+        &format!(
+            "INSERT INTO businesses (name, phone) VALUES ('{name}', '0912345678') \
+             RETURNING id::text AS id"
+        ),
+        "id",
+    )
+    .await;
+    let (table, type_column) = if kind == "service" {
+        ("services", "service_type_id")
+    } else {
+        ("products", "supply_type_id")
+    };
+    scalar(
+        e,
+        &format!(
+            "INSERT INTO {table} (business_id, {type_column}, name) \
+             VALUES ({id}, {type_id}, 'Offer of {name}') RETURNING id::text AS id"
+        ),
+        "id",
+    )
+    .await;
+    id
+}
+
+/// Hides a supply type (`kind` "product") or a service type (`kind`
+/// "service"), as the admin's catalogue toggle does.
+async fn hide_type(e: &Env, kind: &str, type_id: i32) {
+    let table = if kind == "service" {
+        "service_types"
+    } else {
+        "supply_types"
+    };
+    scalar(
+        e,
+        &format!(
+            "UPDATE {table} SET is_active = false WHERE id = {type_id} RETURNING id::text AS id"
+        ),
+        "id",
+    )
+    .await;
+}
+
+/// Whether `/admin/providers?gap=<gap>` lists the provider `id`.
+async fn listed_under_gap(e: &Env, admin: &str, gap: &str, id: &str) -> bool {
+    let res = send(
+        &e.router,
+        get_page(&format!("/admin/providers?gap={gap}"), Some(admin)),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::OK, "gap={gap}");
+    body_text(res)
+        .await
+        .contains(&format!(r#"href="/admin/providers/{id}""#))
+}
+
+/// Bug F-3: farmers see no supply in a hidden supply type, so a provider
+/// whose only supply is in one has no supplies.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_1_no_supplies_lists_a_provider_whose_only_supply_type_is_hidden() {
+    let e = env_with_origin().await;
+    let admin = install_admin(&e).await;
+    let supply_type = categories_of(&e, "product").await[0].0;
+    let id = provider_with_one_offer(&e, "Vat tu loai an", "product", supply_type).await;
+    hide_type(&e, "product", supply_type).await;
+
+    assert!(
+        listed_under_gap(&e, &admin, "no_products", &id).await,
+        "its only supply is in a hidden supply type: listed under no_products"
+    );
+    e.cleanup().await;
+}
+
+/// The same rule for services, pinned beside tc_1 so both filters agree.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_2_no_services_lists_a_provider_whose_only_service_type_is_hidden() {
+    let e = env_with_origin().await;
+    let admin = install_admin(&e).await;
+    let service_type = categories_of(&e, "service").await[0].0;
+    let id = provider_with_one_offer(&e, "Dich vu loai an", "service", service_type).await;
+    hide_type(&e, "service", service_type).await;
+
+    assert!(
+        listed_under_gap(&e, &admin, "no_services", &id).await,
+        "its only service is in a hidden service type: listed under no_services"
+    );
+    e.cleanup().await;
+}
+
+/// Control: a live supply in a shown supply type, and a live service in a
+/// shown service type, keep their provider off the matching gap.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_3_a_live_offer_in_a_shown_type_keeps_its_provider_off_the_gap() {
+    let e = env_with_origin().await;
+    let admin = install_admin(&e).await;
+    let supply_type = categories_of(&e, "product").await[0].0;
+    let service_type = categories_of(&e, "service").await[0].0;
+    let supplier = provider_with_one_offer(&e, "Vat tu loai hien", "product", supply_type).await;
+    let servicer = provider_with_one_offer(&e, "Dich vu loai hien", "service", service_type).await;
+
+    assert!(
+        !listed_under_gap(&e, &admin, "no_products", &supplier).await,
+        "a live supply in a shown type: not under no_products"
+    );
+    assert!(
+        !listed_under_gap(&e, &admin, "no_services", &servicer).await,
+        "a live service in a shown type: not under no_services"
+    );
+    // Each filter is about its own kind: the supplier has no service.
+    assert!(
+        listed_under_gap(&e, &admin, "no_services", &supplier).await,
+        "the supplier has no service: under no_services"
+    );
     e.cleanup().await;
 }

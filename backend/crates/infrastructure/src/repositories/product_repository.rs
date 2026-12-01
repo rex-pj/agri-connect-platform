@@ -118,8 +118,30 @@ struct ProviderProductRow {
     image_file_id: Option<Uuid>,
 }
 
+/// A supply farmers may see, whoever sells it: shown and not deleted, in a
+/// shown supply type (joined). The one definition; `live_public` adds the
+/// business.
+pub(crate) fn live_product(
+    query: sea_orm::Select<ProductEntity>,
+) -> sea_orm::Select<ProductEntity> {
+    query
+        .join(JoinType::InnerJoin, product::Relation::SupplyType.def())
+        .filter(product::Column::IsActive.eq(true))
+        .filter(product::Column::DeletedAt.is_null())
+        .filter(category::Column::IsActive.eq(true))
+}
+
+/// The joins and conditions that make a supply public: a live supply
+/// (`live_product`) sold by a live business.
+fn live_public(query: sea_orm::Select<ProductEntity>) -> sea_orm::Select<ProductEntity> {
+    live_product(query.join(JoinType::InnerJoin, product::Relation::Business.def()))
+        .filter(business::Column::IsActive.eq(true))
+        .filter(business::Column::DeletedAt.is_null())
+}
+
+/// The public supplies with what a card or a page shows of them.
 fn base_product_view_query() -> sea_orm::Select<ProductEntity> {
-    ProductEntity::find()
+    live_public(ProductEntity::find())
         .select_only()
         .column(product::Column::Id)
         .column(product::Column::Name)
@@ -138,25 +160,17 @@ fn base_product_view_query() -> sea_orm::Select<ProductEntity> {
         .column(product::Column::BusinessId)
         .column(product::Column::CreatedOn)
         .column(product::Column::ImageFileId)
-        .join(JoinType::InnerJoin, product::Relation::Business.def())
-        .join(JoinType::InnerJoin, product::Relation::SupplyType.def())
         .join(JoinType::LeftJoin, product::Relation::Commodity.def())
-        .filter(business::Column::IsActive.eq(true))
-        .filter(business::Column::DeletedAt.is_null())
-        .filter(category::Column::IsActive.eq(true))
 }
 
 /// The live products whose seller lies within `radius` metres of
 /// `point_wkt`: what the geo search pages through and what its count counts.
 fn near_live(point_wkt: &str, radius: f64) -> sea_orm::Select<ProductEntity> {
-    base_product_view_query()
-        .filter(product::Column::IsActive.eq(true))
-        .filter(product::Column::DeletedAt.is_null())
-        .filter(within(
-            business_location(),
-            geography_from_text(point_wkt),
-            radius,
-        ))
+    base_product_view_query().filter(within(
+        business_location(),
+        geography_from_text(point_wkt),
+        radius,
+    ))
 }
 
 fn base_provider_product_query() -> sea_orm::Select<ProductEntity> {
@@ -307,12 +321,7 @@ impl ProductRepositoryTrait for ProductRepository {
         limit: i64,
         offset: i64,
     ) -> Result<Vec<ProductView>, Error> {
-        let query = apply_filter(
-            base_product_view_query()
-                .filter(product::Column::IsActive.eq(true))
-                .filter(product::Column::DeletedAt.is_null()),
-            filter,
-        );
+        let query = apply_filter(base_product_view_query(), filter);
 
         let query = match sort {
             // Unpriced ("Liên hệ giá") last both ways: Postgres puts NULL first
@@ -343,17 +352,7 @@ impl ProductRepositoryTrait for ProductRepository {
     }
 
     async fn count_browse(&self, filter: &ProductFilter) -> Result<i64, Error> {
-        let query = apply_filter(
-            ProductEntity::find()
-                .join(JoinType::InnerJoin, product::Relation::Business.def())
-                .join(JoinType::InnerJoin, product::Relation::SupplyType.def())
-                .filter(product::Column::IsActive.eq(true))
-                .filter(product::Column::DeletedAt.is_null())
-                .filter(business::Column::IsActive.eq(true))
-                .filter(business::Column::DeletedAt.is_null())
-                .filter(category::Column::IsActive.eq(true)),
-            filter,
-        );
+        let query = apply_filter(live_public(ProductEntity::find()), filter);
 
         query
             .count(self.db.as_ref())
@@ -371,8 +370,6 @@ impl ProductRepositoryTrait for ProductRepository {
             query = query.filter(supply_in_sector(sector));
         }
         query
-            .filter(product::Column::IsActive.eq(true))
-            .filter(product::Column::DeletedAt.is_null())
             // Those with a photo first, as the featured services: a home
             // row of placeholders reads as an empty catalogue.
             .order_by(
@@ -395,8 +392,6 @@ impl ProductRepositoryTrait for ProductRepository {
     async fn find_by_id(&self, id: i32) -> Result<Option<ProductView>, Error> {
         base_product_view_query()
             .filter(product::Column::Id.eq(id))
-            .filter(product::Column::IsActive.eq(true))
-            .filter(product::Column::DeletedAt.is_null())
             .into_model::<ProductViewRow>()
             .one(self.db.as_ref())
             .await

@@ -27,6 +27,7 @@ use domain::{Error, ErrorCode};
 
 use crate::admin_list::{admin_order, phone_contains, phone_digits, OrderColumns};
 use crate::repositories::{admin_unit_repository::ward_code_at, unique_or_internal};
+use crate::repositories::{product_repository::live_product, service_repository::live_service};
 use crate::search::{
     text_contains, BUSINESS_ADDRESS_SEARCH_COLUMNS, BUSINESS_NAME_SEARCH_COLUMNS,
     BUSINESS_SEARCH_COLUMNS, SERVICE_SEARCH_COLUMNS,
@@ -463,7 +464,7 @@ impl BusinessRepositoryTrait for BusinessRepository {
             Some(b) => b,
         };
 
-        let svc_rows = ServiceEntity::find()
+        let svc_rows = live_service(ServiceEntity::find())
             .select_only()
             .column(service::Column::Id)
             .column(service::Column::Name)
@@ -472,11 +473,7 @@ impl BusinessRepositoryTrait for BusinessRepository {
             .column_as(category::Column::Name, QueryAs::Category)
             .column_as(category::Column::Icon, QueryAs::CategoryIcon)
             .column(service::Column::ImageFileId)
-            .join(JoinType::InnerJoin, service::Relation::ServiceType.def())
             .filter(service::Column::BusinessId.eq(b.id))
-            .filter(service::Column::IsActive.eq(true))
-            .filter(service::Column::DeletedAt.is_null())
-            .filter(category::Column::IsActive.eq(true))
             .order_by_asc(category::Column::DisplayOrder)
             .order_by_desc(service::Column::CreatedOn)
             .order_by_desc(service::Column::Id)
@@ -1131,51 +1128,39 @@ fn admin_condition_base(filter: &AdminFilter) -> sea_orm::Condition {
     }
 }
 
-/// The live supplies (shown, not deleted) of the business of the outer
-/// query.
+/// The live supplies (`live_product`) of the business of the outer query.
 fn products_here() -> Select<ProductEntity> {
-    ProductEntity::find()
+    live_product(ProductEntity::find())
         .select_only()
         .column(product::Column::Id)
         .filter(
             Expr::col((product::Entity, product::Column::BusinessId))
                 .equals((business::Entity, business::Column::Id)),
         )
-        .filter(product::Column::IsActive.eq(true))
-        .filter(product::Column::DeletedAt.is_null())
 }
 
 /// The services are searched once, on their own (through their folded
 /// indexes), and the directory looks each business up in what they found;
 /// asked per business, every service would be folded and compared.
 fn matches_text(q: &str) -> Condition {
-    let offering = ServiceEntity::find()
+    let offering = live_service(ServiceEntity::find())
         .select_only()
         .column(service::Column::BusinessId)
-        .join(JoinType::InnerJoin, service::Relation::ServiceType.def())
-        .filter(service::Column::IsActive.eq(true))
-        .filter(service::Column::DeletedAt.is_null())
-        .filter(category::Column::IsActive.eq(true))
         .filter(text_contains(SERVICE_SEARCH_COLUMNS, q))
         .into_query();
     text_contains(BUSINESS_SEARCH_COLUMNS, q)
         .add(Expr::col((business::Entity, business::Column::Id)).in_subquery(offering))
 }
 
-/// The live services (shown, not deleted, in a shown category) of the
-/// business of the outer query.
+/// The live services (`live_service`) of the business of the outer query.
 fn live_services_here() -> Select<ServiceEntity> {
-    ServiceEntity::find()
+    live_service(ServiceEntity::find())
         .select_only()
         .column(service::Column::Id)
-        .join(JoinType::InnerJoin, service::Relation::ServiceType.def())
         .filter(
             Expr::col((service::Entity, service::Column::BusinessId))
                 .equals((business::Entity, business::Column::Id)),
         )
-        .filter(service::Column::IsActive.eq(true))
-        .filter(service::Column::DeletedAt.is_null())
-        .filter(category::Column::IsActive.eq(true))
 }
 
 fn offers_service(category_id: i32) -> SimpleExpr {
@@ -1244,15 +1229,11 @@ async fn load_service_names(
     db: &DatabaseConnection,
     ids: &[i32],
 ) -> Result<HashMap<i32, Vec<String>>, Error> {
-    let rows = ServiceEntity::find()
+    let rows = live_service(ServiceEntity::find())
         .select_only()
         .column(service::Column::BusinessId)
         .column_as(category::Column::Name, QueryAs::SvcName)
-        .join(JoinType::InnerJoin, service::Relation::ServiceType.def())
         .filter(service::Column::BusinessId.is_in(ids.to_vec()))
-        .filter(service::Column::IsActive.eq(true))
-        .filter(service::Column::DeletedAt.is_null())
-        .filter(category::Column::IsActive.eq(true))
         .distinct()
         .order_by_asc(category::Column::Name)
         .into_model::<SvcNameRow>()

@@ -21,7 +21,7 @@ use crate::{
     extract::{ApiPath, ApiQuery},
     locale::Locale,
     pages::{
-        cards::{rated_services, ServiceCard},
+        cards::{rated_services, Phones, ServiceCard},
         explore::TAB_PROVIDERS,
         listing::{
             category_sub, chips, find_category, in_sector, list_sector, parse_opt, past_the_end,
@@ -274,6 +274,7 @@ pub(super) fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> 
 /// GET /services
 pub async fn list(
     shell: Shell,
+    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -313,7 +314,7 @@ pub async fn list(
             "services.search_placeholder",
         )),
         total: result.total,
-        services: rated_services(&state, &shell, result.items).await?,
+        services: rated_services(&state, &shell, &phones, result.items).await?,
         tabs: view_tabs(state.locale(), VIEW_SERVICES, &borrowed(&kept))?,
         near_href: near_me_href(VIEW_SERVICES, list.service_id)?,
     };
@@ -323,6 +324,7 @@ pub async fn list(
 /// GET /services/category/{id}/{slug}
 pub async fn category(
     shell: Shell,
+    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiPath((raw_id, _slug)): ApiPath<(String, String)>,
@@ -377,7 +379,7 @@ pub async fn category(
         filters: None,
         category: Some(category),
         total: result.total,
-        services: rated_services(&state, &shell, result.items).await?,
+        services: rated_services(&state, &shell, &phones, result.items).await?,
         tabs: view_tabs(
             state.locale(),
             VIEW_SERVICES,

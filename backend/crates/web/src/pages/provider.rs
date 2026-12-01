@@ -30,7 +30,7 @@ use crate::{
     cookies::{Flash, TakeFlash},
     extract::{ApiForm, ApiPath},
     locale::Locale,
-    middleware::auth::Viewer,
+    pages::cards::{cap_one, capped, Phones},
     pages::{
         admin::is_refusal,
         canonical_url,
@@ -253,12 +253,14 @@ struct Around {
 /// The products and shown reviews of a provider's page.
 async fn around(
     state: &AppState,
+    phones: &Phones,
     business_id: i32,
 ) -> Result<(Vec<ProductDto>, ProviderReviewsDto), Error> {
-    tokio::try_join!(
+    let (products, reviews) = tokio::try_join!(
         products_of(state, business_id),
         state.usecases.review.list_public(business_id),
-    )
+    )?;
+    Ok((capped(state, phones, products), reviews))
 }
 
 fn page(locale: &Locale, provider: BusinessDetailDto, a: Around) -> ProviderPage {
@@ -308,24 +310,25 @@ pub async fn by_id(
 /// GET /providers/{id}/{slug}
 pub async fn show(
     shell: Shell,
-    Viewer(viewer): Viewer,
+    phones: Phones,
     flash: TakeFlash,
     State(state): State<AppState>,
     ApiPath((id, _slug)): ApiPath<(String, String)>,
 ) -> Result<Response, Error> {
-    let provider = load(&state, &id).await?;
+    let mut provider = load(&state, &id).await?;
     let canonical = canonical(&provider)?;
     if shell.path != canonical {
         return moved_permanently(&canonical);
     }
-    let (products, reviews) = around(&state, provider.id).await?;
+    cap_one(&state, &phones, &mut provider);
+    let (products, reviews) = around(&state, &phones, provider.id).await?;
     let a = Around {
         products,
         reviews,
         contact: ContactState::default(),
         review: ReviewState::default(),
         flash: flash.0,
-        manage: manage_link(&state, viewer.as_ref(), provider.id, Managed::Provider).await?,
+        manage: manage_link(&state, phones.actor(), provider.id, Managed::Provider).await?,
     };
     let page = page(state.locale(), provider, a);
     let mut response = render_page(&state, &shell, "pages/provider.html", &page)?;
@@ -374,12 +377,13 @@ async fn origin_of(state: &AppState, form: &ContactForm) -> Result<Option<Origin
 /// POST /contact
 pub async fn submit_contact(
     shell: Shell,
+    phones: Phones,
     ip: Option<axum::Extension<crate::middleware::client_ip::ClientIp>>,
     State(state): State<AppState>,
     ApiForm(form): ApiForm<ContactForm>,
 ) -> Result<Response, Error> {
     // Load first: a form for a provider that is gone is a 404, not a 400.
-    let provider = state
+    let mut provider = state
         .usecases
         .explore
         .get_provider_detail(form.business_id)
@@ -412,7 +416,8 @@ pub async fn submit_contact(
             Flash::ContactSent.set_on(&mut response);
             Ok(response)
         }
-        // Too many sent today: said in the form, which offers the call.
+        // Too many sent today: said in the form, beside the call button
+        // while the visitor may still see the number.
         Err(err)
             if matches!(
                 err.kind(),
@@ -427,8 +432,12 @@ pub async fn submit_contact(
                 open: true,
             };
             let status = err.kind().status();
+            // Re-shown: the provider's phone within the daily cap (a sent
+            // form only redirects, and counts nothing).
+            cap_one(&state, &phones, &mut provider);
             match origin {
-                Some(Origin::Service(service)) => {
+                Some(Origin::Service(mut service)) => {
+                    cap_one(&state, &phones, &mut service);
                     return service_page::render(
                         &state,
                         &shell,
@@ -440,7 +449,8 @@ pub async fn submit_contact(
                     )
                     .await;
                 }
-                Some(Origin::Product(product)) => {
+                Some(Origin::Product(mut product)) => {
+                    cap_one(&state, &phones, &mut product);
                     return product_page::render(
                         &state,
                         &shell,
@@ -454,7 +464,7 @@ pub async fn submit_contact(
                 }
                 None => {}
             }
-            let (products, reviews) = around(&state, provider.id).await?;
+            let (products, reviews) = around(&state, &phones, provider.id).await?;
             let a = Around {
                 products,
                 reviews,
@@ -476,11 +486,12 @@ pub async fn submit_contact(
 /// sheet open, the values as typed and one message per field.
 pub async fn submit_review(
     shell: Shell,
+    phones: Phones,
     State(state): State<AppState>,
     ApiForm(form): ApiForm<ReviewForm>,
 ) -> Result<Response, Error> {
     // Load first: a review of a provider that is gone is a 404, not a 400.
-    let provider = state
+    let mut provider = state
         .usecases
         .explore
         .get_provider_detail(form.business_id)
@@ -514,7 +525,8 @@ pub async fn submit_review(
                 },
                 open: true,
             };
-            let (products, reviews) = around(&state, provider.id).await?;
+            cap_one(&state, &phones, &mut provider);
+            let (products, reviews) = around(&state, &phones, provider.id).await?;
             let a = Around {
                 products,
                 reviews,

@@ -4,6 +4,8 @@ use domain::{
     Error,
 };
 
+use application::usecases::explore_usecase::ExploreUseCase;
+
 use crate::{
     app_state::AppState,
     extract::{ApiPath, ApiQuery},
@@ -18,7 +20,7 @@ impl ProductsHandler {
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<ProductBrowseQuery>,
     ) -> Result<impl IntoResponse, Error> {
-        let result = state
+        let mut result = state
             .usecases
             .product
             .browse_products(
@@ -34,7 +36,8 @@ impl ProductsHandler {
                 q.page.unwrap_or(1),
             )
             .await?;
-
+        // No client needs a phone here: none is given (harvesting).
+        ExploreUseCase::clear_phones(&mut result.items);
         Ok(Json(result))
     }
 
@@ -43,7 +46,8 @@ impl ProductsHandler {
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
     ) -> Result<impl IntoResponse, Error> {
-        let result = state.usecases.product.get_product_by_id(id).await?;
+        let mut result = state.usecases.product.get_product_by_id(id).await?;
+        ExploreUseCase::clear_phones(std::slice::from_mut(&mut result));
 
         Ok(Json(result))
     }

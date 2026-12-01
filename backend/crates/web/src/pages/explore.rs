@@ -26,7 +26,10 @@ use crate::{
     constants::{km, EXPLORE_DEFAULT_RADIUS_M, EXPLORE_RADII_M},
     extract::ApiQuery,
     pages::{
-        cards::{rated_providers, rated_services, tile, CategoryTile, ProviderCard, ServiceCard},
+        cards::{
+            capped, rated_providers, rated_services, tile, CategoryTile, Phones, ProviderCard,
+            ServiceCard,
+        },
         listing::{parse_opt, past_the_end, tab_page, with_query, Pagination},
         search::TabLink,
     },
@@ -167,6 +170,7 @@ fn device_position(q: &ExploreQuery) -> Option<Position> {
 
 pub async fn show(
     shell: Shell,
+    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ExploreQuery>,
@@ -239,6 +243,7 @@ pub async fn show(
             rated_services(
                 &state,
                 &shell,
+                &phones,
                 explore.get_explore_data(None).await?.featured_services,
             )
             .await?
@@ -313,13 +318,14 @@ pub async fn show(
                 (Vec::new(), services.items)
             };
             found = Found {
-                sponsored: rated_services(&state, &shell, sponsored).await?,
-                services: rated_services(&state, &shell, rest).await?,
+                sponsored: rated_services(&state, &shell, &phones, sponsored).await?,
+                services: rated_services(&state, &shell, &phones, rest).await?,
                 service_total: services.total,
                 service_pages: pages_of(TAB_SERVICES, services.page, services.total_pages),
                 providers: rated_providers(
                     &state,
                     &shell,
+                    &phones,
                     providers
                         .items
                         .into_iter()
@@ -329,7 +335,7 @@ pub async fn show(
                 .await?,
                 provider_total: providers.total,
                 provider_pages: pages_of(TAB_PROVIDERS, providers.page, providers.total_pages),
-                products: products.items,
+                products: capped(&state, &phones, products.items),
                 product_total: products.total,
                 product_pages: pages_of(TAB_PRODUCTS, products.page, products.total_pages),
             };

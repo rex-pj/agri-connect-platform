@@ -29,6 +29,8 @@ export const T = {
   needPlace: "Bấm “Dùng vị trí của tôi” hoặc chọn khu vực để xem nhà cung cấp gần bạn.",
   km: (m) => (m < 1000 ? `${Math.round(m / 100) * 100} m` : `${(m / 1000).toFixed(1)} km`),
   call: (phone) => `Gọi ${phone}`,
+  // Past the daily phone cap the near-me list leaves the number out.
+  phoneCapNote: "Hôm nay bạn đã xem số của nhiều nhà cung cấp. Đăng tin cần mướn, nhà cung cấp gần bạn sẽ gọi lại.",
   verified: "Đã xác minh",
 
   allAreas: "Tất cả khu vực",

@@ -2536,6 +2536,11 @@ body:has(.app-nav__search-row.open) .app-main {
   .provider-actions > :first-child {
     grid-column: 1 / -1;
   }
+  /* Past the daily phone cap no call and no Zalo button: the contact form
+     alone, the whole width. */
+  .provider-actions.provider-actions--capped {
+    grid-template-columns: 1fr;
+  }
 }
 /* Reviews: stars as one row of icons, the unlit ones faint. */
 .stars {

@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Button, Icon, Text } from "zmp-ui";
+import { Box, Button, Icon, Text, useNavigate } from "zmp-ui";
 
 import { api } from "../api";
 import { T } from "../texts";
@@ -8,10 +8,13 @@ import { callProvider } from "../zalo";
 
 /**
  * A service near the farmer: photo, name, provider, distance, price note and
- * one big call button (counted like the website's). `service` is a
- * `PublicServiceDto` of a near-me search.
+ * one big call button (counted like the website's), or past the daily
+ * phone cap (no `business_phone`; the near page says why once) the way to
+ * a hire request for its category.
+ * `service` is a `PublicServiceDto` of a near-me search.
  */
 export function ServiceCard({ service }) {
+  const navigate = useNavigate();
   return (
     <Box className="card service-card">
       <div className="service-card__row">
@@ -33,13 +36,24 @@ export function ServiceCard({ service }) {
           {service.price_note && <Text size="small">{service.price_note}</Text>}
         </div>
       </div>
-      <Button
-        fullWidth
-        prefixIcon={<Icon icon="zi-call" />}
-        onClick={() => callProvider(service.business_phone, service.id)}
-      >
-        {T.call(phone(service.business_phone))}
-      </Button>
+      {service.business_phone ? (
+        <Button
+          fullWidth
+          prefixIcon={<Icon icon="zi-call" />}
+          onClick={() => callProvider(service.business_phone, service.id)}
+        >
+          {T.call(phone(service.business_phone))}
+        </Button>
+      ) : (
+        <Button
+          fullWidth
+          variant="secondary"
+          prefixIcon={<Icon icon="zi-post" />}
+          onClick={() => navigate("/job", { state: { categoryId: service.category_id } })}
+        >
+          {T.postJob}
+        </Button>
+      )}
     </Box>
   );
 }

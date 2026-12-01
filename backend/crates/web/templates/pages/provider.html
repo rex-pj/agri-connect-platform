@@ -34,10 +34,10 @@
     <div class="detail-layout__aside">
       <section class="detail-card decision-box">
         {% if f.reviews and page.reviews.count > 0 %}<p class="decision-box__rating">{{ rating::rating_line(r=page.reviews, href=review_href) }}</p>{% endif %}
-        <div class="provider-actions">
+        <div class="provider-actions{% if not p.phone %} provider-actions--capped{% endif %}">
           {{ call::call_button(phone=p.phone, kind="provider", id=p.id, class="btn btn-success btn-lg btn-call") }}
           {{ zalo::zalo_button(phone=p.phone, kind="provider", id=p.id, class="btn btn-outline-primary btn-lg") }}
-          <a class="btn btn-outline-success btn-lg" href="#lien-he" x-on:click.prevent="show">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="contact.send") }}</a>
+          <a class="btn {% if p.phone %}btn-outline-success{% else %}btn-success{% endif %} btn-lg" href="#lien-he" x-on:click.prevent="show">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="contact.send") }}</a>
         </div>
       </section>
       {% if page.sent %}{{ sent::contact_sent(review_href=review_href) }}{% endif %}

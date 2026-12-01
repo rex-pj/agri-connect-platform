@@ -21,6 +21,9 @@ pub const PUBLIC_SEARCH_RATE_LIMIT_PER_MIN: NonZeroU32 = per_minute(240);
 /// An IPv6 client is its /64: one subscriber holds the whole prefix, and a
 /// budget per address would be no budget at all.
 pub const RATE_LIMIT_IPV6_PREFIX_BITS: u32 = 64;
+/// The IPv6 block (its /48) the phone cap counts its /64 visitors together
+/// in (`PHONES_PER_BLOCK_PER_DAY`): the size a tunnel or a VPS hands out.
+pub const PHONE_CAP_IPV6_BLOCK_BITS: u32 = 48;
 /// The longest `x-request-id` a client may bring; a UUID is 36.
 pub const REQUEST_ID_MAX_LEN: usize = 64;
 /// How long a request may run before it is given up on (uploads excepted).

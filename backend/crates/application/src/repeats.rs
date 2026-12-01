@@ -132,6 +132,76 @@ impl WindowCounter {
     }
 }
 
+/// Which distinct items each key was served lately, at most `max` per key
+/// in a rolling window: the providers whose phone one visitor was shown.
+/// Keys are hashes and items ids, kept in memory only, never stored.
+/// `with_key_limit` bounds how many keys are held at once: past it a new
+/// key is refused (fails closed), so many addresses cannot grow the memory
+/// without end. Cloning shares the memory.
+#[derive(Clone, Default)]
+pub struct DistinctCounter {
+    served: Arc<Mutex<HashMap<String, HashMap<String, Instant>>>>,
+    key_limit: Option<usize>,
+}
+
+impl DistinctCounter {
+    /// A counter holding at most `limit` keys at once.
+    pub fn with_key_limit(limit: usize) -> Self {
+        Self {
+            served: Arc::default(),
+            key_limit: Some(limit),
+        }
+    }
+
+    /// True when `item` may be served to `key`: it already was within
+    /// `window`, or fewer than `max` distinct items were, and then it is
+    /// recorded. Checked and recorded in one step, so callers at the same
+    /// moment never pass `max` together. A refusal records nothing; a new
+    /// key past the key limit is refused.
+    pub fn admit(&self, key: &str, item: &str, window: Duration, max: u32) -> bool {
+        let now = Instant::now();
+        let Ok(mut served) = self.served.lock() else {
+            return true;
+        };
+        if !served.contains_key(key) && self.key_limit.is_some_and(|limit| served.len() >= limit) {
+            return false;
+        }
+        let items = served.entry(key.to_owned()).or_default();
+        items.retain(|_, at| now.duration_since(*at) < window);
+        if items.contains_key(item) {
+            return true;
+        }
+        if items.len() >= usize::try_from(max).unwrap_or(usize::MAX) {
+            return false;
+        }
+        items.insert(item.to_owned(), now);
+        true
+    }
+
+    /// Gives back the slot `item` took under `key` (a refusal further on,
+    /// e.g. a wider limit, means it was not served after all).
+    pub fn release(&self, key: &str, item: &str) {
+        if let Ok(mut served) = self.served.lock() {
+            if let Some(items) = served.get_mut(key) {
+                items.remove(item);
+            }
+        }
+    }
+
+    /// Forgets the items past `window` and the keys left with none; the
+    /// server calls it now and then, as for `RepeatFilter`.
+    pub fn forget_older_than(&self, window: Duration) {
+        let now = Instant::now();
+        if let Ok(mut served) = self.served.lock() {
+            served.retain(|_, items| {
+                items.retain(|_, at| now.duration_since(*at) < window);
+                !items.is_empty()
+            });
+            served.shrink_to_fit();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +273,66 @@ mod tests {
                 .sum()
         });
         assert_eq!(taken, 5);
+    }
+
+    // The phones one visitor is served (docs/work/phone-harvesting, TC-33,
+    // TC-34): at most `max` distinct items per key within a rolling window,
+    // an item already served served again.
+
+    #[test]
+    fn a_released_item_frees_its_slot() {
+        let served = DistinctCounter::default();
+        let day = Duration::from_secs(86_400);
+        assert!(served.admit("v", "1", day, 1));
+        assert!(!served.admit("v", "2", day, 1), "full");
+        served.release("v", "1");
+        assert!(
+            served.admit("v", "2", day, 1),
+            "the slot given back is free"
+        );
+        served.release("x", "1");
+    }
+
+    #[test]
+    fn tc_33_a_key_is_served_at_most_max_distinct_items_in_a_rolling_window() {
+        let served = DistinctCounter::default();
+        let day = Duration::from_secs(86_400);
+        assert!(served.admit("v", "1", day, 2));
+        assert!(served.admit("v", "2", day, 2));
+        assert!(!served.admit("v", "3", day, 2), "a third item past the cap");
+        assert!(
+            served.admit("v", "1", day, 2),
+            "an item served is served again"
+        );
+        assert!(served.admit("v", "2", day, 2));
+        assert!(
+            !served.admit("v", "3", day, 2),
+            "a refusal does not take a slot"
+        );
+        assert!(served.admit("w", "3", day, 2), "each key on its own");
+        // Once the window has passed, the earlier items no longer count.
+        assert!(served.admit("v", "3", Duration::ZERO, 2));
+        // Pruned: what is past its window is forgotten.
+        served.forget_older_than(Duration::ZERO);
+        assert!(served.admit("v", "4", day, 1));
+        assert!(!served.admit("v", "5", day, 1));
+    }
+
+    #[test]
+    fn tc_34_many_at_once_never_admit_more_distinct_items_than_max() {
+        let served = DistinctCounter::default();
+        let day = Duration::from_secs(86_400);
+        let admitted: usize = std::thread::scope(|s| {
+            let runs: Vec<_> = (0..32)
+                .map(|n| {
+                    let served = &served;
+                    s.spawn(move || served.admit("v", &n.to_string(), day, 5))
+                })
+                .collect();
+            runs.into_iter()
+                .map(|r| usize::from(r.join().unwrap_or(false)))
+                .sum()
+        });
+        assert_eq!(admitted, 5);
     }
 }

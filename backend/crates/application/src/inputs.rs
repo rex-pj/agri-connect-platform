@@ -134,6 +134,19 @@ pub enum Visitor {
     SignedIn,
     Anonymous { key: String },
 }
+/// Who is shown providers' phones, for the daily cap, as
+/// `ExploreUseCase::phone_viewer` resolves it once per request: whether the
+/// viewer is never capped (an admin managing providers, no client known),
+/// the business it manages (never capped there), and the hashed keys of its
+/// address (the visitor, an IPv6 /64) and of its IPv6 /48 block, if any.
+/// Hashes only: never an address.
+pub struct PhoneViewer {
+    pub exempt: bool,
+    pub own: Option<i32>,
+    pub visitor: String,
+    pub block: Option<String>,
+}
+
 /// A tap on a public call button: which kind of card or page (`service`,
 /// `product`, `provider`) and that record's id. The business it rings is
 /// looked up from the record, never taken from the request. `channel` is how

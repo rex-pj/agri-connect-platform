@@ -987,6 +987,7 @@ pub async fn start() -> Result<(), StartupError> {
             tick.tick().await;
             pruned.forget_idle();
             repeats.explore.forget_old_taps();
+            repeats.explore.forget_old_phone_views();
             repeats.demand.forget_old_searches();
             repeats.auth.forget_old_attempts();
             repeats.job.forget_old_posters();

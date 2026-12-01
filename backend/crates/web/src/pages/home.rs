@@ -30,7 +30,9 @@ use crate::{
     labels::{alert_reach, SECTOR_ICON_DEFAULT},
     pages::{
         articles::{cards, ArticleCard},
-        cards::{fold_of, folded_count, rated_services, tile, CategoryTile, ServiceCard},
+        cards::{
+            capped, fold_of, folded_count, rated_services, tile, CategoryTile, Phones, ServiceCard,
+        },
         prices::{remembered_area, PriceLine},
     },
     routes,
@@ -137,6 +139,7 @@ fn category_row(
 
 pub async fn show(
     shell: Shell,
+    phones: Phones,
     headers: HeaderMap,
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
@@ -251,12 +254,16 @@ pub async fn show(
         prices_on_phone: HOME_PRICES_ON_PHONE,
         services_on_phone: HOME_SERVICES_ON_PHONE,
         articles,
-        services: rated_services(&state, &shell, featured.featured_services).await?,
-        products: featured
-            .featured_products
-            .into_iter()
-            .take(if supplies { HOME_PRODUCT_COUNT } else { 0 })
-            .collect(),
+        services: rated_services(&state, &shell, &phones, featured.featured_services).await?,
+        products: capped(
+            &state,
+            &phones,
+            featured
+                .featured_products
+                .into_iter()
+                .take(if supplies { HOME_PRODUCT_COUNT } else { 0 })
+                .collect(),
+        ),
     };
     render_page(&state, &shell, "pages/home.html", &page)
 }

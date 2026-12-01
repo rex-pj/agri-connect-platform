@@ -5,8 +5,14 @@ use application::{
         BrowseParams, CallInput, ContactInput, GeoSearchParams, SearchInput, SearchPlace, Visitor,
     },
     outputs::{BrowseResponse, BusinessSearchDto, PublicServiceDto, ServiceBrowseResponse},
+    usecases::explore_usecase::ExploreUseCase,
 };
-use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+use axum::{
+    extract::State,
+    http::{header, StatusCode},
+    response::IntoResponse,
+    Json,
+};
 use domain::{models::business::ProviderSort, Error};
 use serde::Serialize;
 
@@ -17,7 +23,7 @@ use crate::{
         auth::Viewer,
         client_ip::{client_key, ClientIp},
     },
-    pages::listing::list_sector,
+    pages::{cards::Phones, listing::list_sector},
     requests::{
         CallRequest, CategoriesQuery, InquiryRequest, ProvidersQuery, ReviewRequest, SectorQuery,
     },
@@ -116,7 +122,9 @@ impl ExploreHandler {
         let explore = &state.usecases.explore;
         Ok(Json(match geo_params(&q) {
             Some(geo) => {
-                let found = explore.search_providers(geo.clone()).await?;
+                let mut found = explore.search_providers(geo.clone()).await?;
+                // No client needs a phone here: none is given (harvesting).
+                ExploreUseCase::clear_phones(&mut found);
                 record_near(
                     &state,
                     &geo,
@@ -125,11 +133,13 @@ impl ExploreHandler {
                 );
                 ProvidersResponse::Nearby(found)
             }
-            None => ProvidersResponse::Browse(
-                explore
+            None => {
+                let mut page = explore
                     .browse_providers(browse_params(&state, q).await?)
-                    .await?,
-            ),
+                    .await?;
+                ExploreUseCase::clear_phones(&mut page.items);
+                ProvidersResponse::Browse(page)
+            }
         }))
     }
 
@@ -138,28 +148,40 @@ impl ExploreHandler {
     /// (`category_id`, `name` as the typed text, `sort`, `page`).
     pub async fn list_services(
         viewer: Viewer,
+        phones: Phones,
         ip: Option<axum::Extension<ClientIp>>,
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<ProvidersQuery>,
     ) -> Result<impl IntoResponse, Error> {
         let explore = &state.usecases.explore;
-        Ok(Json(match geo_params(&q) {
-            Some(geo) => {
-                let found = explore.search_services(geo.clone()).await?;
-                record_near(
-                    &state,
-                    &geo,
-                    found.len(),
-                    visitor_of(&viewer, ip.as_deref()),
-                );
-                ServicesResponse::Nearby(found)
-            }
-            None => ServicesResponse::Browse(
-                explore
-                    .browse_services(browse_params(&state, q).await?)
-                    .await?,
-            ),
-        }))
+        // What it carries depends on the visitor (the phone cap): never kept by
+        // a shared cache.
+        let private = [(header::CACHE_CONTROL, "private, no-store")];
+        Ok((
+            private,
+            Json(match geo_params(&q) {
+                Some(geo) => {
+                    let mut found = explore.search_services(geo.clone()).await?;
+                    // The Zalo Mini App calls from this list: its phones, within
+                    // the visitor's daily cap.
+                    explore.apply_phone_cap(phones.viewer(), &mut found);
+                    record_near(
+                        &state,
+                        &geo,
+                        found.len(),
+                        visitor_of(&viewer, ip.as_deref()),
+                    );
+                    ServicesResponse::Nearby(found)
+                }
+                None => {
+                    let mut page = explore
+                        .browse_services(browse_params(&state, q).await?)
+                        .await?;
+                    ExploreUseCase::clear_phones(&mut page.items);
+                    ServicesResponse::Browse(page)
+                }
+            }),
+        ))
     }
 
     /// GET /api/explore/services/{id}
@@ -167,7 +189,9 @@ impl ExploreHandler {
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
     ) -> Result<impl IntoResponse, Error> {
-        Ok(Json(state.usecases.explore.get_service(id).await?))
+        let mut service = state.usecases.explore.get_service(id).await?;
+        ExploreUseCase::clear_phones(std::slice::from_mut(&mut service));
+        Ok(Json(service))
     }
 
     /// GET /api/explore/providers/:id
@@ -175,7 +199,8 @@ impl ExploreHandler {
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
     ) -> Result<impl IntoResponse, Error> {
-        let result = state.usecases.explore.get_provider_detail(id).await?;
+        let mut result = state.usecases.explore.get_provider_detail(id).await?;
+        ExploreUseCase::clear_phones(std::slice::from_mut(&mut result));
 
         Ok(Json(result))
     }
@@ -186,13 +211,15 @@ impl ExploreHandler {
         ApiQuery(q): ApiQuery<SectorQuery>,
     ) -> Result<impl IntoResponse, Error> {
         let sector = state.usecases.sector.chosen(&q.sector).await?;
-        Ok(Json(
-            state
-                .usecases
-                .explore
-                .get_explore_data(sector.as_deref())
-                .await?,
-        ))
+        let mut data = state
+            .usecases
+            .explore
+            .get_explore_data(sector.as_deref())
+            .await?;
+        ExploreUseCase::clear_phones(&mut data.featured_services);
+        ExploreUseCase::clear_phones(&mut data.featured_providers);
+        ExploreUseCase::clear_phones(&mut data.featured_products);
+        Ok(Json(data))
     }
 
     /// GET /api/explore/alerts?sector= — the alerts in force today for that

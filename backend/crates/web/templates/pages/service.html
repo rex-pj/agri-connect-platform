@@ -50,10 +50,10 @@
         </div>
         <p class="detail-price__note">{{ t(key="service.price_note") }}</p>
         {{ vendor::vendor_summary(name=s.business_name, verified=s.business_verified, area=page.area, rating=page.rating.rating, href=page.provider_href) }}
-        <div class="provider-actions">
+        <div class="provider-actions{% if not s.business_phone %} provider-actions--capped{% endif %}">
           {{ call::call_button(phone=s.business_phone, kind="service", id=s.id, class="btn btn-success btn-lg btn-call") }}
           {{ zalo::zalo_button(phone=s.business_phone, kind="service", id=s.id, class="btn btn-outline-primary btn-lg") }}
-          <a class="btn btn-outline-success btn-lg" href="#lien-he" x-on:click.prevent="show">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="contact.send") }}</a>
+          <a class="btn {% if s.business_phone %}btn-outline-success{% else %}btn-success{% endif %} btn-lg" href="#lien-he" x-on:click.prevent="show">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="contact.send") }}</a>
         </div>
       </section>
       {% if page.sent %}{{ sent::contact_sent(review_href=page.rating.href) }}{% endif %}

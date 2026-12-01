@@ -6,6 +6,8 @@ All routes are assembled in `backend/crates/web/src/routings/app_routing.rs`. Ev
 
 ### Public (no auth)
 
+**Providers' phones:** no public JSON answer carries one (`phone`, `business_phone`, `vendor_phone` are null) except `/api/explore/services` with a position, the Zalo Mini App's near-me list, whose `business_phone` is given within the visitor's daily cap (`PHONES_PER_VISITOR_PER_DAY` distinct businesses) and null past it.
+
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health/live`, `/health/ready` | Liveness; readiness (database reachable) |

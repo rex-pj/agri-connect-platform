@@ -1,6 +1,7 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use chrono::Utc;
+use tracing::warn;
 
 use domain::{
     constants::{
@@ -26,26 +27,32 @@ use domain::{
 };
 
 use crate::{
+    authz::Actor,
+    catalogue::PERM_PROVIDER_MANAGE,
     constants::{
         CALL_REPEAT_SECS, CONTACT_CLIENT_WINDOW_SECS, CONTACT_REQUESTS_PER_CLIENT_AND_PROVIDER,
         FEATURED_PRODUCTS_COUNT, FEATURED_PROVIDERS_COUNT, FEATURED_SERVICES_COUNT,
         GEO_RESULTS_MAX, INQUIRY_KEEP_DAYS, INQUIRY_PURGE_BATCH, NOTE_MAX_LEN, PAGE_SIZE,
-        RADIUS_MAX_M, RADIUS_MIN_M, REQUESTER_NAME_MAX_LEN, SERVICES_PER_BUSINESS_MAX,
-        TOPIC_MAX_LEN,
+        PHONES_PER_BLOCK_PER_DAY, PHONES_PER_VISITOR_PER_DAY, PHONE_CAP_KEYS_MAX,
+        PHONE_CAP_WINDOW_SECS, RADIUS_MAX_M, RADIUS_MIN_M, REQUESTER_NAME_MAX_LEN,
+        SERVICES_PER_BUSINESS_MAX, TOPIC_MAX_LEN,
     },
     hashing::sha256_hex,
-    inputs::{BrowseParams, CallInput, ContactInput, GeoSearchParams, Visitor},
+    inputs::{BrowseParams, CallInput, ContactInput, GeoSearchParams, PhoneViewer, Visitor},
     outputs::{
         BrowseResponse, BusinessBrowseDto, BusinessDetailDto, BusinessSearchDto, CategoryDto,
         ExploreData, InquiryCreatedDto, LocationDto, PagedResponse, ProductDto, PublicServiceDto,
-        ServiceBrowseResponse, ServiceDto,
+        ServiceBrowseResponse, ServiceDto, ShowsPhone,
     },
     pagination::{paginate_public, public_total_pages, total_or_count},
     ports::EventBus,
-    repeats::{RepeatFilter, WindowCounter},
+    repeats::{DistinctCounter, RepeatFilter, WindowCounter},
     usecases::demand_usecase::{vn_midnight, vn_today},
     validation::{non_blank, point_wkt, search_text, validate_coordinates, validate_phone},
 };
+
+/// The one key of the count of visitors capped in a window (the log line).
+const PHONE_CAP_LOG_KEY: &str = "capped";
 
 // ── Use case ──────────────────────────────────────────────────────────────────
 
@@ -66,6 +73,18 @@ pub struct ExploreUseCase {
     /// Contact requests sent lately, by client and provider (hashed):
     /// at most `CONTACT_REQUESTS_PER_CLIENT_AND_PROVIDER` a window.
     contacts_by_client: WindowCounter,
+    /// The businesses whose phone each visitor was shown (hashed key, ids):
+    /// at most `PHONES_PER_VISITOR_PER_DAY` a `PHONE_CAP_WINDOW_SECS`.
+    phones_by_visitor: DistinctCounter,
+    /// The businesses whose phone each IPv6 /48 was shown (hashed key, ids):
+    /// at most `PHONES_PER_BLOCK_PER_DAY` a `PHONE_CAP_WINDOW_SECS`.
+    phones_by_block: DistinctCounter,
+    /// Visitors already logged as capped this window (hashed), so each is
+    /// logged once.
+    capped_visitors: RepeatFilter,
+    /// How many visitors reached the cap this window (one fixed key): what
+    /// the log line says, never who.
+    capped_count: WindowCounter,
 }
 
 /// Everything `ExploreUseCase` depends on, named so wiring cannot swap two
@@ -94,6 +113,10 @@ impl ExploreUseCase {
             events: d.events,
             recent_taps: RepeatFilter::default(),
             contacts_by_client: WindowCounter::default(),
+            phones_by_visitor: DistinctCounter::with_key_limit(PHONE_CAP_KEYS_MAX),
+            phones_by_block: DistinctCounter::with_key_limit(PHONE_CAP_KEYS_MAX),
+            capped_visitors: RepeatFilter::default(),
+            capped_count: WindowCounter::default(),
         }
     }
 
@@ -144,7 +167,7 @@ impl ExploreUseCase {
             .map(|b| BusinessSearchDto {
                 id: b.id,
                 name: b.name,
-                phone: b.phone,
+                phone: Some(b.phone),
                 address: b.address,
                 is_verified: b.is_verified,
                 distance_m: b.distance_m,
@@ -327,7 +350,7 @@ impl ExploreUseCase {
         Ok(BusinessDetailDto {
             id: detail.id,
             name: detail.name,
-            phone: detail.phone,
+            phone: Some(detail.phone),
             description: detail.description,
             address: detail.address,
             is_verified: detail.is_verified,
@@ -548,6 +571,101 @@ impl ExploreUseCase {
         Ok(categories.into_iter().map(CategoryDto::from).collect())
     }
 
+    /// Who is shown providers' phones: resolved once per request, so the cap
+    /// costs no query per list. `client` is the client address key (an IPv6
+    /// /64), `block` the wider IPv6 block (/48) it belongs to, if any; both
+    /// are hashed here and never kept as addresses. Exempt: an admin
+    /// managing providers, a viewer with no client known. A provider's own
+    /// business is looked up once, for a signed-in viewer only.
+    pub async fn phone_viewer(
+        &self,
+        actor: Option<&Actor>,
+        client: &str,
+        block: Option<&str>,
+    ) -> Result<PhoneViewer> {
+        let exempt = client.is_empty() || actor.is_some_and(|a| a.can(PERM_PROVIDER_MANAGE));
+        let own = match actor {
+            Some(actor) if !exempt => {
+                self.business_repo
+                    .get_business_id_by_user(actor.user_id)
+                    .await?
+            }
+            _ => None,
+        };
+        Ok(PhoneViewer {
+            exempt,
+            own,
+            visitor: sha256_hex(client),
+            block: block.map(sha256_hex),
+        })
+    }
+
+    /// Leaves out the phone of every business past the viewer's daily cap:
+    /// one visitor is shown the phones of at most
+    /// `PHONES_PER_VISITOR_PER_DAY` distinct businesses a
+    /// `PHONE_CAP_WINDOW_SECS` (pages and the near-me JSON together), and one
+    /// IPv6 block at most `PHONES_PER_BLOCK_PER_DAY`, taken in `items`'
+    /// order; a business already shown stays shown. The visitor is checked
+    /// first, so a capped visitor never uses its block's slots. Never capped:
+    /// an exempt viewer, a provider on its own business. A visitor's first
+    /// refusal in a window is logged with how many were capped, never who.
+    pub fn apply_phone_cap<T: ShowsPhone>(&self, viewer: &PhoneViewer, items: &mut [T]) {
+        if viewer.exempt {
+            return;
+        }
+        let window = Duration::from_secs(PHONE_CAP_WINDOW_SECS);
+        let mut refused = false;
+        for item in items.iter_mut() {
+            let business = item.phone_business_id();
+            if viewer.own == Some(business) {
+                continue;
+            }
+            let id = business.to_string();
+            let shown = self.phones_by_visitor.admit(
+                &viewer.visitor,
+                &id,
+                window,
+                PHONES_PER_VISITOR_PER_DAY,
+            ) && {
+                let block_ok = viewer.block.as_deref().is_none_or(|block| {
+                    self.phones_by_block
+                        .admit(block, &id, window, PHONES_PER_BLOCK_PER_DAY)
+                });
+                // Refused by the block: the visitor did not see it either.
+                if !block_ok {
+                    self.phones_by_visitor.release(&viewer.visitor, &id);
+                }
+                block_ok
+            };
+            if !shown {
+                item.clear_phone();
+                refused = true;
+            }
+        }
+        if refused
+            && self
+                .capped_visitors
+                .first_in_window(viewer.visitor.clone(), window)
+        {
+            let capped_today = self.capped_count.hit(PHONE_CAP_LOG_KEY.to_owned(), window);
+            warn!(capped_today, "a visitor reached the daily phone cap");
+        }
+    }
+
+    /// Leaves out every phone: the JSON answers no client needs it in.
+    pub fn clear_phones<T: ShowsPhone>(items: &mut [T]) {
+        items.iter_mut().for_each(ShowsPhone::clear_phone);
+    }
+
+    /// Forgets the phone views whose window has passed (bounded memory).
+    pub fn forget_old_phone_views(&self) {
+        let window = Duration::from_secs(PHONE_CAP_WINDOW_SECS);
+        self.phones_by_visitor.forget_older_than(window);
+        self.phones_by_block.forget_older_than(window);
+        self.capped_visitors.forget_older_than(window);
+        self.capped_count.forget_older_than(window);
+    }
+
     /// Forgets the taps and contact requests whose window has passed
     /// (bounded memory).
     pub fn forget_old_taps(&self) {
@@ -578,7 +696,7 @@ fn map_business_browse(b: BusinessBrowse) -> BusinessBrowseDto {
     BusinessBrowseDto {
         id: b.id,
         name: b.name,
-        phone: b.phone,
+        phone: Some(b.phone),
         address: b.address,
         is_verified: b.is_verified,
         services: b.services,

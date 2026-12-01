@@ -68,6 +68,9 @@ export default function NearPage() {
           </Button>
         </Box>
       )}
+      {services?.some((s) => !s.business_phone) && (
+        <Text size="small" className="muted">{T.phoneCapNote}</Text>
+      )}
       {services?.map((s) => <ServiceCard key={s.id} service={s} />)}
     </Page>
   );

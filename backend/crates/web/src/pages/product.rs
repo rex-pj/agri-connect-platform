@@ -20,7 +20,7 @@ use crate::{
     constants::META_DESCRIPTION_MAX_CHARS,
     cookies::{Flash, TakeFlash},
     extract::ApiPath,
-    middleware::auth::Viewer,
+    pages::cards::{cap_one, Phones},
     pages::{
         canonical_url,
         manage::{manage_link, Managed},
@@ -154,26 +154,29 @@ pub async fn by_id(
 /// GET /supplies/{id}/{slug}
 pub async fn show(
     shell: Shell,
-    Viewer(viewer): Viewer,
+    phones: Phones,
     flash: TakeFlash,
     State(state): State<AppState>,
     ApiPath((id, _slug)): ApiPath<(String, String)>,
 ) -> Result<Response, Error> {
-    let product = load(&state, &id).await?;
+    let mut product = load(&state, &id).await?;
     let canonical = canonical(&product)?;
     if shell.path != canonical {
         return moved_permanently(&canonical);
     }
-    let provider = state
+    let mut provider = state
         .usecases
         .explore
         .get_provider_detail(product.business_id)
         .await?;
+    // Its phone and its provider's (one business), within the daily cap.
+    cap_one(&state, &phones, &mut product);
+    cap_one(&state, &phones, &mut provider);
     let visit = Visit {
         sent: flash.0 == Some(Flash::ContactSent),
         manage: manage_link(
             &state,
-            viewer.as_ref(),
+            phones.actor(),
             product.business_id,
             Managed::Product(product.id),
         )

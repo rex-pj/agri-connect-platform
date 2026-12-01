@@ -1038,6 +1038,10 @@ empty_hint    = "Khi bà con gửi yêu cầu từ trang của bạn, yêu cầu
 cleared_name  = "Bà con"
 cleared_note  = "Tên, số điện thoại và lời nhắn đã được xoá sau thời hạn lưu."
 
+[text.phone_cap]
+contact = "Liên hệ"
+note    = "Hôm nay bạn đã xem số của nhiều nhà cung cấp. Gửi yêu cầu liên hệ, nhà cung cấp sẽ gọi lại bạn."
+
 [text.product]
 meta_lead    = "{name} của {vendor} ở {area}."
 for_commodity = "Dùng cho:"

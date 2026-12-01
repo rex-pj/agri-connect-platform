@@ -44,6 +44,22 @@ pub fn client_key(ip: Option<&ClientIp>) -> String {
         .unwrap_or_default()
 }
 
+/// The wider IPv6 block (`PHONE_CAP_IPV6_BLOCK_BITS`, a /48) an IPv6 client
+/// belongs to, for the phone cap's per-block limit; `None` for an IPv4
+/// client (or an IPv4-mapped one). Never stored; hashed by the use case.
+pub fn block_key(ip: Option<&ClientIp>) -> Option<String> {
+    match ip.map(|ClientIp(ip)| *ip)? {
+        IpAddr::V6(v6) if v6.to_ipv4_mapped().is_none() => Some(
+            crate::middleware::rate_limit::ipv6_prefix(
+                v6,
+                crate::constants::PHONE_CAP_IPV6_BLOCK_BITS,
+            )
+            .to_string(),
+        ),
+        _ => None,
+    }
+}
+
 pub async fn resolve(hops: usize, mut req: Request, next: Next) -> Response {
     let peer = req
         .extensions()

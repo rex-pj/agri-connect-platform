@@ -3,8 +3,18 @@
     "service", "product" or "provider", `id` that record's id. The label is
     always the formatted number: on a desktop, where tel: may do nothing, it
     is still there to read. The number never breaks across lines: every use
-    gives the button its cell's width, and app.css shrinks the label to fit. -#}
+    gives the button its cell's width, and app.css shrinks the label to fit.
+    No `phone` (past the visitor's daily phone cap, `apply_phone_cap`): a
+    card passes `href`, its listing's page, and gets a "contact" link there
+    instead; a detail page (no `href`) gets the note, beside its contact
+    form button. -#}
 {% import "atoms/icon.html" as atoms %}
-{% macro call_button(phone, kind, id, class) -%}
+{% macro call_button(phone, kind, id, class, href="") -%}
+{% if phone -%}
 <a class="{{ class }}" href="tel:{{ phone }}" x-data="callBeacon" x-on:click="count" data-call-url="{{ url_for(name="call_log") }}" data-call-kind="{{ kind }}" data-call-id="{{ id }}"><span class="btn-call__icon">{{ atoms::icon(name="fa-phone") }}</span><span class="btn-call__num">{{ phone | phone }}</span></a>
+{%- elif href -%}
+<a class="btn btn-outline-success" href="{{ href }}#lien-he">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="phone_cap.contact") }}</a>
+{%- else -%}
+<p class="small text-muted mb-0">{{ atoms::icon(name="fa-circle-info", class="me-1") }}{{ t(key="phone_cap.note") }}</p>
+{%- endif %}
 {%- endmacro call_button %}

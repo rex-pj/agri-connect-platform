@@ -27,8 +27,8 @@
     <p class="text-muted small mb-0">{{ atoms::icon(name="fa-seedling", class="me-1") }}{{ t(key="card.new_provider") }}</p>
     {% endif %}
     <div class="mt-auto pt-3 border-top d-grid gap-2">
-      {{ call::call_button(phone=p.phone, kind="provider", id=p.id, class="btn btn-success btn-call") }}
-      <a class="btn btn-outline-success" href="{{ href }}">{{ t(key="card.details") }} {{ atoms::icon(name="fa-chevron-right") }}</a>
+      {{ call::call_button(phone=p.phone, kind="provider", id=p.id, class="btn btn-success btn-call", href=href) }}
+      {% if p.phone %}<a class="btn btn-outline-success" href="{{ href }}">{{ t(key="card.details") }} {{ atoms::icon(name="fa-chevron-right") }}</a>{% endif %}
     </div>
   </div>
 </article>

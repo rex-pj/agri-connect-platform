@@ -126,7 +126,9 @@ pub struct ProductDto {
     pub commodity_id: Option<i32>,
     pub commodity: Option<String>,
     pub vendor_name: String,
-    pub vendor_phone: String,
+    /// `None` once left out: the JSON lists never carry it, and a page past
+    /// the visitor's `PHONES_PER_VISITOR_PER_DAY` (`ShowsPhone`).
+    pub vendor_phone: Option<String>,
     /// The seller carries the verified badge.
     pub vendor_verified: bool,
     pub business_id: i32,
@@ -153,7 +155,7 @@ impl From<ProductView> for ProductDto {
             commodity_id: p.commodity_id,
             commodity: p.commodity,
             vendor_name: p.vendor_name,
-            vendor_phone: p.vendor_phone,
+            vendor_phone: Some(p.vendor_phone),
             vendor_verified: p.vendor_verified,
             business_id: p.business_id,
             created_on: p.created_on,
@@ -173,13 +175,68 @@ pub struct ProductBrowseResponse {
     pub total_pages: i64,
 }
 
+// ── Providers' phones (the harvesting cap) ───────────────────────────────────
+
+/// A public answer carrying a business's phone: what the phone cap
+/// (`ExploreUseCase::apply_phone_cap`) and the JSON lists
+/// (`ExploreUseCase::clear_phones`) leave out.
+pub trait ShowsPhone {
+    fn phone_business_id(&self) -> i32;
+    fn clear_phone(&mut self);
+}
+
+impl ShowsPhone for ProductDto {
+    fn phone_business_id(&self) -> i32 {
+        self.business_id
+    }
+    fn clear_phone(&mut self) {
+        self.vendor_phone = None;
+    }
+}
+
+impl ShowsPhone for PublicServiceDto {
+    fn phone_business_id(&self) -> i32 {
+        self.business_id
+    }
+    fn clear_phone(&mut self) {
+        self.business_phone = None;
+    }
+}
+
+impl ShowsPhone for BusinessSearchDto {
+    fn phone_business_id(&self) -> i32 {
+        self.id
+    }
+    fn clear_phone(&mut self) {
+        self.phone = None;
+    }
+}
+
+impl ShowsPhone for BusinessBrowseDto {
+    fn phone_business_id(&self) -> i32 {
+        self.id
+    }
+    fn clear_phone(&mut self) {
+        self.phone = None;
+    }
+}
+
+impl ShowsPhone for BusinessDetailDto {
+    fn phone_business_id(&self) -> i32 {
+        self.id
+    }
+    fn clear_phone(&mut self) {
+        self.phone = None;
+    }
+}
+
 // ── Agri-Connect / public provider views ─────────────────────────────────────
 
 #[derive(Serialize)]
 pub struct BusinessSearchDto {
     pub id: i32,
     pub name: String,
-    pub phone: String,
+    pub phone: Option<String>,
     pub address: Option<String>,
     pub is_verified: bool,
     pub distance_m: f64,
@@ -190,7 +247,7 @@ pub struct BusinessSearchDto {
 pub struct BusinessBrowseDto {
     pub id: i32,
     pub name: String,
-    pub phone: String,
+    pub phone: Option<String>,
     pub address: Option<String>,
     pub is_verified: bool,
     pub services: Vec<String>,
@@ -222,7 +279,7 @@ pub struct PublicServiceDto {
     pub image_file_id: Option<Uuid>,
     pub business_id: i32,
     pub business_name: String,
-    pub business_phone: String,
+    pub business_phone: Option<String>,
     pub business_address: Option<String>,
     pub business_verified: bool,
     pub created_on: DateTime<Utc>,
@@ -245,7 +302,7 @@ impl From<PublicService> for PublicServiceDto {
             image_file_id: s.image_file_id,
             business_id: s.business_id,
             business_name: s.business_name,
-            business_phone: s.business_phone,
+            business_phone: Some(s.business_phone),
             business_address: s.business_address,
             business_verified: s.business_verified,
             created_on: s.created_on,
@@ -278,7 +335,7 @@ pub struct ServiceDto {
 pub struct BusinessDetailDto {
     pub id: i32,
     pub name: String,
-    pub phone: String,
+    pub phone: Option<String>,
     pub description: Option<String>,
     pub address: Option<String>,
     pub is_verified: bool,

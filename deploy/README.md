@@ -199,6 +199,17 @@ The first deploy: *Actions → Deploy → Run workflow*.
 - No cache rule for HTML: pages carry the session. After moving the domain from another site, *Caching → Configuration → Purge Everything*.
 - Renewing the Origin Certificate (before its expiry) is a new version of `agri-origin-cert` and `agri-origin-key`, then a deploy.
 
+**Against harvesting the directory** (the providers' phones; the server caps each visitor at `PHONES_PER_VISITOR_PER_DAY` businesses a day, and these rules make a script slower before it reaches the server). On the zone in the dashboard:
+
+- *Security → Bots → Bot Fight Mode*: **On**.
+- *Security → WAF → Rate limiting rules → Create rule* "listing reads":
+  - **If** `(starts_with(http.request.uri.path, "/api/explore/")) or (http.request.uri.path in {"/" "/providers" "/services" "/supplies" "/search" "/explore"}) or (starts_with(http.request.uri.path, "/providers/")) or (starts_with(http.request.uri.path, "/services/")) or (starts_with(http.request.uri.path, "/supplies/"))`: the JSON, the list pages (20 cards a page, the cheapest to harvest) and the listing pages
+  - **Plan limits:** the Free plan allows one rate-limiting rule, a 10-second period and the Block action only, and may refuse `starts_with`; there, use the same paths with a 10-second period at 20 requests and Block for 10 seconds, and rely on the server's cap behind it. Pro and above take the rule as written.
+  - **Characteristics:** IP
+  - **When rate exceeds:** 120 requests per 1 minute (a farmer browsing stays far under it; the server's own limits, 240 a minute for searches, stay behind it)
+  - **Then:** Managed Challenge, for 10 minutes: a person on a page solves it. Not for `/api/explore/*`: the Zalo Mini App calls it with `fetch`, which cannot solve a challenge, so a challenge there is a failed request. Where the plan allows a second rule, split it: the pages (`/`, the list and listing pages) with Managed Challenge, `/api/explore/*` with **Block** for 1 minute at the same rate; on one rule, Block for both (the Free plan offers only Block anyway).
+- Check under *Security → Events* the first days, and loosen the rate if real visitors are challenged.
+
 Behind the proxy every connection comes from a Cloudflare edge. Caddy trusts `CF-Connecting-IP` only from Cloudflare's ranges (`Caddyfile`) and hands the server that one address (`TRUSTED_PROXY_HOPS=1`), so rate limits and sign-in lockouts are per visitor. A range missing there fails silently: its visitors share one bucket.
 
 ## Day-2 operations

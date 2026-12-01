@@ -2,21 +2,94 @@
 //! the formatting rules live here, where they can be tested.
 
 use application::{
+    authz::Actor,
     features::Feature,
-    outputs::{BusinessBrowseDto, BusinessSearchDto, CategoryDto, PublicServiceDto, RatingDto},
+    inputs::PhoneViewer,
+    outputs::{
+        BusinessBrowseDto, BusinessSearchDto, CategoryDto, PublicServiceDto, RatingDto, ShowsPhone,
+    },
 };
+use axum::{extract::FromRequestParts, http::request::Parts};
 use domain::Error;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::{app_state::AppState, pages::canonical_url, shell::Shell};
+use crate::{
+    app_state::AppState,
+    middleware::{
+        auth::Viewer,
+        client_ip::{block_key, client_key, ClientIp},
+    },
+    pages::canonical_url,
+    shell::Shell,
+};
+
+/// Who a page shows providers' phones to, for the daily cap
+/// (`ExploreUseCase::apply_phone_cap`), resolved once per request: the
+/// signed-in account, if any (a stale session cookie is nobody, as for
+/// `Viewer`), and the client address with its IPv6 block, hashed.
+pub struct Phones {
+    actor: Option<Actor>,
+    viewer: PhoneViewer,
+}
+
+impl Phones {
+    pub fn viewer(&self) -> &PhoneViewer {
+        &self.viewer
+    }
+
+    /// The signed-in account, as `Viewer` gives it (a page that needs both
+    /// takes `Phones` alone).
+    pub fn actor(&self) -> Option<&Actor> {
+        self.actor.as_ref()
+    }
+}
+
+impl FromRequestParts<AppState> for Phones {
+    type Rejection = Error;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Error> {
+        let Viewer(actor) = Viewer::from_request_parts(parts, state).await?;
+        let ip = parts.extensions.get::<ClientIp>().copied();
+        let viewer = state
+            .usecases
+            .explore
+            .phone_viewer(
+                actor.as_ref(),
+                &client_key(ip.as_ref()),
+                block_key(ip.as_ref()).as_deref(),
+            )
+            .await?;
+        Ok(Self { actor, viewer })
+    }
+}
+
+/// `items` with the phones past the viewer's daily cap left out: what every
+/// page that draws a call button (supply cards, a listing's own page) passes
+/// its records through, as `rated_services` / `rated_providers` do.
+pub fn capped<T: ShowsPhone>(state: &AppState, phones: &Phones, mut items: Vec<T>) -> Vec<T> {
+    state
+        .usecases
+        .explore
+        .apply_phone_cap(phones.viewer(), &mut items);
+    items
+}
+
+/// `capped` for one record: a listing's own page.
+pub fn cap_one<T: ShowsPhone>(state: &AppState, phones: &Phones, item: &mut T) {
+    state
+        .usecases
+        .explore
+        .apply_phone_cap(phones.viewer(), std::slice::from_mut(item));
+}
 
 /// What `organisms/provider_card.html` shows.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ProviderCard {
     pub id: i32,
     pub name: String,
-    pub phone: String,
+    /// `None` past the visitor's daily phone cap: the card leads to its page.
+    pub phone: Option<String>,
     /// The last two parts of the address, the commune or ward and the
     /// province ("phường Cai Lậy, Đồng Tháp"; no districts since July 2025):
     /// enough to judge the distance without a long street line on a small
@@ -29,6 +102,15 @@ pub struct ProviderCard {
     pub distance_m: Option<f64>,
     /// Its shown reviews, once any; set by `rated_providers`.
     pub rating: Option<RatingDto>,
+}
+
+impl ShowsPhone for ProviderCard {
+    fn phone_business_id(&self) -> i32 {
+        self.id
+    }
+    fn clear_phone(&mut self) {
+        self.phone = None;
+    }
 }
 
 impl From<BusinessBrowseDto> for ProviderCard {
@@ -78,7 +160,8 @@ pub struct ServiceCard {
     pub image_file_id: Option<Uuid>,
     pub provider_name: String,
     pub provider_verified: bool,
-    pub phone: String,
+    /// `None` past the visitor's daily phone cap: the card leads to its page.
+    pub phone: Option<String>,
     pub locality: Option<String>,
     /// Only on the near-me results.
     pub distance_m: Option<f64>,
@@ -118,8 +201,13 @@ impl ServiceCard {
 pub async fn rated_services(
     state: &AppState,
     shell: &Shell,
-    services: Vec<PublicServiceDto>,
+    phones: &Phones,
+    mut services: Vec<PublicServiceDto>,
 ) -> Result<Vec<ServiceCard>, Error> {
+    state
+        .usecases
+        .explore
+        .apply_phone_cap(phones.viewer(), &mut services);
     let mut cards = ServiceCard::all(services)?;
     if !shell.shows(Feature::Reviews) {
         return Ok(cards);
@@ -136,8 +224,13 @@ pub async fn rated_services(
 pub async fn rated_providers(
     state: &AppState,
     shell: &Shell,
+    phones: &Phones,
     mut cards: Vec<ProviderCard>,
 ) -> Result<Vec<ProviderCard>, Error> {
+    state
+        .usecases
+        .explore
+        .apply_phone_cap(phones.viewer(), &mut cards);
     if !shell.shows(Feature::Reviews) {
         return Ok(cards);
     }

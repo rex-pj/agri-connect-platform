@@ -15,6 +15,7 @@ use crate::{
     app_state::AppState,
     extract::{ApiPath, ApiQuery},
     pages::{
+        cards::{capped, Phones},
         explore::TAB_PRODUCTS,
         listing::{
             category_sub, chips, find_category, in_sector, list_sector, parse_opt, parse_price,
@@ -93,6 +94,7 @@ fn sort_label(sort: ProductSort) -> &'static str {
 /// GET /supplies
 pub async fn list(
     shell: Shell,
+    phones: Phones,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
 ) -> Result<Response, Error> {
@@ -113,7 +115,7 @@ pub async fn list(
     let search = q.q.trim().to_owned();
     let sector = typed_sector(&shell.sectors, &q.sector, &search);
 
-    let result = state
+    let mut result = state
         .usecases
         .product
         .browse_products(
@@ -173,6 +175,7 @@ pub async fn list(
     if let Some(redirect) = past_the_end(&path, &with_sector, result.page, result.total_pages) {
         return redirect;
     }
+    result.items = capped(&state, &phones, std::mem::take(&mut result.items));
     let page = ProductsPage {
         title: state.locale().text("products.title"),
         icon: "fa-bag-shopping".to_owned(),
@@ -247,6 +250,7 @@ pub async fn list(
 /// GET /supplies/category/{id}/{slug}
 pub async fn category(
     shell: Shell,
+    phones: Phones,
     State(state): State<AppState>,
     ApiPath((raw_id, _slug)): ApiPath<(String, String)>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -267,7 +271,7 @@ pub async fn category(
         return redirect;
     }
 
-    let result = state
+    let mut result = state
         .usecases
         .product
         .browse_products(
@@ -283,6 +287,7 @@ pub async fn category(
     if let Some(redirect) = past_the_end(&canonical, &[], result.page, result.total_pages) {
         return redirect;
     }
+    result.items = capped(&state, &phones, std::mem::take(&mut result.items));
     let page = ProductsPage {
         title: category.name.clone(),
         icon: category.icon.clone().unwrap_or_else(|| "fa-tag".to_owned()),

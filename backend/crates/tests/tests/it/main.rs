@@ -37,6 +37,7 @@ mod ops;
 mod own_services;
 mod pages;
 mod partners;
+mod phone_cap;
 mod prices;
 mod product_page;
 mod products_page;

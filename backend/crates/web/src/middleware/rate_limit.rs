@@ -80,12 +80,16 @@ pub fn budget_key(ip: IpAddr) -> IpAddr {
         IpAddr::V4(_) => ip,
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
             Some(v4) => IpAddr::V4(v4),
-            None => {
-                let mask = u128::MAX << (u128::BITS - RATE_LIMIT_IPV6_PREFIX_BITS);
-                IpAddr::V6(Ipv6Addr::from(u128::from(v6) & mask))
-            }
+            None => IpAddr::V6(ipv6_prefix(v6, RATE_LIMIT_IPV6_PREFIX_BITS)),
         },
     }
+}
+
+/// The first `bits` bits of an IPv6 address, the rest zero: its network of
+/// that size.
+pub fn ipv6_prefix(v6: Ipv6Addr, bits: u32) -> Ipv6Addr {
+    let mask = u128::MAX << (u128::BITS - bits.min(u128::BITS));
+    Ipv6Addr::from(u128::from(v6) & mask)
 }
 
 #[derive(Clone, Copy)]

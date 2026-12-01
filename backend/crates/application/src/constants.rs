@@ -188,6 +188,23 @@ pub const UNMET_SEARCHES_SHOWN: usize = 10;
 /// a script nudging its point. Also the window of
 /// `SEARCHES_PER_VISITOR_PER_DAY`. A security limit, never a setting.
 pub const SEARCH_REPEAT_SECS: u64 = 24 * 3600;
+/// The most distinct businesses whose phone one visitor is shown in
+/// `PHONE_CAP_WINDOW_SECS` (pages and the near-me JSON together): a farmer
+/// calls a few; more is a script harvesting the directory. A security
+/// limit, never a setting.
+pub const PHONES_PER_VISITOR_PER_DAY: u32 = 100;
+/// The most distinct businesses whose phone one IPv6 /48 is shown in
+/// `PHONE_CAP_WINDOW_SECS`, its /64s together: one block holds 65 536
+/// visitors, so rotating them must not multiply the visitor cap. A
+/// security limit, never a setting.
+pub const PHONES_PER_BLOCK_PER_DAY: u32 = 5 * PHONES_PER_VISITOR_PER_DAY;
+/// The most visitors (and blocks) the phone cap remembers at once: past it
+/// a new one is shown no phone until the window frees room, so many
+/// addresses cannot grow the memory without end (each holds at most
+/// `PHONES_PER_VISITOR_PER_DAY` ids, a few KB).
+pub const PHONE_CAP_KEYS_MAX: usize = 20_000;
+/// The rolling window of `PHONES_PER_VISITOR_PER_DAY`, in seconds.
+pub const PHONE_CAP_WINDOW_SECS: u64 = 24 * 3600;
 /// The most searches one visitor has recorded for the demand report in a
 /// day (`SEARCH_REPEAT_SECS`): a farmer makes a few; more is a script
 /// inflating the figures partners read. A security limit, never a setting.

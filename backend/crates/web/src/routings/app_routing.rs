@@ -226,6 +226,15 @@ impl AppRouting {
             .route(MAP_TILE_PATH, get(PlaceHandler::tile))
             .layer(limiter(&config.limiters.map_tiles, Scope::AllRequests));
 
+        // ── CALL routes (own budget) ─────────────────────────────────────────
+        // A card's call is two requests (its number, then the tap): kept off
+        // the forms' budget, so farmers calling from one carrier address
+        // never use up the contact, review and job forms.
+        let call_routes = Router::new()
+            .route("/api/explore/phone", get(ExploreHandler::reveal_phone))
+            .route("/api/explore/calls", post(ExploreHandler::record_call))
+            .layer(limiter(&config.limiters.call, Scope::AllRequests));
+
         let contact_routes = Router::new()
             .route(
                 "/api/explore/contact",
@@ -243,10 +252,6 @@ impl AppRouting {
             .route("/jobs", post(pages::jobs::create))
             .route("/language", post(pages::language::switch))
             .route("/sector", post(pages::sector::switch))
-            // Call-button taps: the click-to-call count, same budget.
-            .route("/api/explore/calls", post(ExploreHandler::record_call))
-            // A list card's number, revealed on a tap: same budget as its call.
-            .route("/api/explore/phone", get(ExploreHandler::reveal_phone))
             // Logging out is a write; under the same budget as the contact form.
             .route("/logout", post(session::logout))
             .route("/admin/logout", post(session::admin_logout))
@@ -1026,6 +1031,7 @@ impl AppRouting {
             .merge(public_routes)
             .merge(search_routes)
             .merge(map_routes)
+            .merge(call_routes)
             .merge(contact_routes)
             .merge(auth_routes)
             .merge(auth_pages)

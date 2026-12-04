@@ -201,3 +201,46 @@ async fn zalo_taps_are_leads_of_their_own_channel() {
     assert!(!stats.contains(">2</td>"));
     e.cleanup().await;
 }
+
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn calls_have_a_budget_of_their_own_apart_from_the_forms() {
+    // One carrier address, many farmers: their calls (a card's number, then
+    // the tap) never use up the contact, review and job forms' budget.
+    let e = env_with_origin().await;
+    let (_, service_id) = provider_with_service(&e).await;
+    let farmers = [203, 0, 113, 50];
+    let reveal = || {
+        Request::get(format!("/api/explore/phone?kind=service&id={service_id}"))
+            .header(header::ACCEPT, "application/json")
+            .body(Body::empty())
+            .unwrap()
+    };
+    let mut limited = false;
+    for _ in 0..300 {
+        let status = integration_tests::send_from(&e.router, reveal(), farmers)
+            .await
+            .status();
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            limited = true;
+            break;
+        }
+        assert_eq!(status, StatusCode::OK);
+    }
+    assert!(limited, "the calls' budget is spent");
+    let status =
+        integration_tests::send_from(&e.router, tap("service", service_id, TEST_ORIGIN), farmers)
+            .await
+            .status();
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "the tap shares it");
+    let form = integration_tests::post_form("/language", &[("lang", "vi"), ("back", "/")], None);
+    let status = integration_tests::send_from(&e.router, form, farmers)
+        .await
+        .status();
+    assert_eq!(
+        status,
+        StatusCode::SEE_OTHER,
+        "the forms' budget is untouched"
+    );
+    e.cleanup().await;
+}

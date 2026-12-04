@@ -25,6 +25,8 @@ pub struct Limiters {
     pub auth: Arc<dyn RateLimiter>,
     /// Anonymous writes: the contact form.
     pub public_write: Arc<dyn RateLimiter>,
+    /// Call buttons: a card's number revealed, a call or Zalo tap counted.
+    pub call: Arc<dyn RateLimiter>,
     /// Searches: text and near-me, pages and JSON.
     pub public_search: Arc<dyn RateLimiter>,
     /// Signed-in writes: admin and provider dashboard changes.
@@ -39,6 +41,7 @@ impl Limiters {
     pub fn forget_idle(&self) {
         self.auth.forget_idle();
         self.public_write.forget_idle();
+        self.call.forget_idle();
         self.public_search.forget_idle();
         self.member_write.forget_idle();
         self.map_tiles.forget_idle();

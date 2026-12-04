@@ -14,6 +14,9 @@ const fn per_minute(n: u32) -> NonZeroU32 {
 // ── Rate limiting (per client IP, in-process) ─────────────────────────────────
 pub(crate) const AUTH_RATE_LIMIT_PER_MIN: NonZeroU32 = per_minute(10);
 pub(crate) const PUBLIC_WRITE_RATE_LIMIT_PER_MIN: NonZeroU32 = per_minute(30);
+/// Call buttons (a card's number revealed, a tap counted): a budget of their
+/// own, the size of the public writes', so calls never use up the forms'.
+pub(crate) const CALL_RATE_LIMIT_PER_MIN: NonZeroU32 = per_minute(30);
 /// Searches (text and near-me, pages and JSON): each is a query over the
 /// listings. Generous, because one carrier address is many farmers; it stops
 /// a script, not a village.

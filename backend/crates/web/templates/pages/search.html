@@ -20,6 +20,7 @@
 {% block title %}{% if page.q %}{{ t(key="search.title_query", q=page.q) }}{% else %}{{ t(key="common.search") }}{% endif %} | {{ site.name }}{% endblock title %}
 {% block meta %}<meta name="robots" content="noindex">{% endblock meta %}
 {% block main %}
+<h1 class="visually-hidden">{% if page.q %}{{ t(key="search.title_query", q=page.q) }}{% else %}{{ t(key="common.search") }}{% endif %}</h1>
 <div class="list-tools">{{ bar::search_bar(action=url_for(name="search"), q=page.q, placeholder=t(key="search.placeholder")) }}</div>
 
 {% if not page.q %}

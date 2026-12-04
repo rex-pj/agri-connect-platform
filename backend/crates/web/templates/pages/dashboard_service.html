@@ -1,5 +1,6 @@
 {% extends "layouts/app.html" %}
 {% import "atoms/icon.html" as atoms %}
+{% import "atoms/back_link.html" as back %}
 {% import "atoms/alert.html" as alerts %}
 {% import "organisms/service_fields.html" as fields %}
 {% import "molecules/photo_picker.html" as photo %}
@@ -16,7 +17,7 @@
 {% set x = page.service %}
 {% set e = page.errors.fields %}
 <header class="acct-header">
-  <a class="acct-avatar text-decoration-none" href="{{ page.dashboard_href }}" aria-label="{{ t(key="dashboard.back") }}">{{ atoms::icon(name="fa-arrow-left") }}</a>
+  <div class="w-100">{{ back::back_link(href=page.dashboard_href, label=t(key="dashboard.back")) }}</div>
   <div><h1 class="acct-name">{% if x %}{{ t(key="dashboard.edit_service") }}{% else %}{{ t(key="dashboard.add_service") }}{% endif %}</h1>{% if x %}<p class="acct-sub">{{ x.name }}</p>{% endif %}</div>
 </header>
 

@@ -64,7 +64,7 @@
       <strong class="d-block text-body">{{ t(key="contact.title") }}</strong>
       <span class="small text-muted">{% if page.inbox.new_count > 0 %}{{ t(key="dashboard.inbox_waiting", count=page.inbox.new_count) }}{% else %}{{ t(key="inquiries.count", count=page.inbox.total) }}{% endif %}</span>
     </span>
-    {% if page.inbox.new_count > 0 %}<span class="badge text-bg-info fs-6">{{ page.inbox.new_count }}</span>{% endif %}
+    {% if page.inbox.new_count > 0 %}<span class="badge text-bg-info fs-6" aria-label="{{ t(key="dashboard.inbox_waiting", count=page.inbox.new_count) }}" title="{{ t(key="dashboard.inbox_waiting", count=page.inbox.new_count) }}">{{ page.inbox.new_count }}</span>{% endif %}
     {{ atoms::icon(name="fa-chevron-right", class="text-muted") }}
   </a>
   {% endif %}
@@ -75,7 +75,7 @@
       <strong class="d-block text-body">{{ t(key="own_jobs.title") }}</strong>
       <span class="small text-muted">{{ t(key="own_jobs.count", count=page.jobs.open) }}</span>
     </span>
-    {% if page.jobs.open > 0 %}<span class="badge text-bg-info fs-6">{{ page.jobs.open }}</span>{% endif %}
+    {% if page.jobs.open > 0 %}<span class="badge text-bg-info fs-6" aria-label="{{ t(key="own_jobs.count", count=page.jobs.open) }}" title="{{ t(key="own_jobs.count", count=page.jobs.open) }}">{{ page.jobs.open }}</span>{% endif %}
     {{ atoms::icon(name="fa-chevron-right", class="text-muted") }}
   </a>
   {% endif %}
@@ -86,7 +86,7 @@
       <strong class="d-block text-body">{{ t(key="review.title") }}</strong>
       <span class="small text-muted">{{ t(key="reviews.count", count=page.reviews.total) }}</span>
     </span>
-    {% if page.reviews.waiting > 0 %}<span class="badge text-bg-info fs-6" aria-label="{{ t(key="review.waiting_count", count=page.reviews.waiting) }}">{{ page.reviews.waiting }}</span>{% endif %}
+    {% if page.reviews.waiting > 0 %}<span class="badge text-bg-info fs-6" aria-label="{{ t(key="review.waiting_count", count=page.reviews.waiting) }}" title="{{ t(key="review.waiting_count", count=page.reviews.waiting) }}">{{ page.reviews.waiting }}</span>{% endif %}
     {{ atoms::icon(name="fa-chevron-right", class="text-muted") }}
   </a>
   {% endif %}
@@ -105,11 +105,11 @@
       <li class="d-flex align-items-center gap-3 py-2 border-bottom">
         {% if x.image_file_id %}<img class="rounded object-fit-cover flex-shrink-0" width="56" height="56" src="{{ file_url(id=x.image_file_id, variant="thumb") }}" alt="" loading="lazy" decoding="async">{% else %}<span class="dash-thumb flex-shrink-0">{{ atoms::icon(name="fa-image") }}</span>{% endif %}
         <div class="flex-grow-1 min-w-0">
-          {% if r.public_href %}<a class="fw-bold text-decoration-none d-block text-truncate" href="{{ r.public_href }}">{{ x.name }}</a>{% else %}<strong class="d-block text-truncate">{{ x.name }}</strong>{% endif %}
+          {% if r.public_href %}<a class="fw-bold text-decoration-none d-block text-truncate" href="{{ r.public_href }}" title="{{ x.name }}">{{ x.name }}</a>{% else %}<strong class="d-block text-truncate" title="{{ x.name }}">{{ x.name }}</strong>{% endif %}
           <span class="small text-muted">{% if x.price %}{{ x.price | vnd }}{% if x.unit %}/{{ x.unit }}{% endif %}{% else %}{{ t(key="price.ask") }}{% endif %} · {{ x.category }}{% if x.commodity %} · {{ x.commodity }}{% endif %}</span>
           {% if not x.is_active %}<span class="badge text-bg-secondary ms-1">{{ t(key="dashboard.hidden_by_admin") }}</span>{% endif %}
         </div>
-        <a class="btn btn-outline-success" href="{{ r.edit_href }}" aria-label="{{ t(key="common.edit_label", name=x.name) }}">{{ atoms::icon(name="fa-pen") }}</a>
+        <a class="btn btn-outline-success" href="{{ r.edit_href }}" aria-label="{{ t(key="common.edit_label", name=x.name) }}" title="{{ t(key="common.edit_label", name=x.name) }}">{{ atoms::icon(name="fa-pen") }}</a>
       </li>
       {% endfor %}
     </ul>

@@ -1,5 +1,6 @@
 {% extends "layouts/app.html" %}
 {% import "atoms/icon.html" as atoms %}
+{% import "atoms/back_link.html" as back %}
 {% import "molecules/empty_state.html" as empty %}
 {% import "molecules/pagination_nav.html" as paging %}
 {#- Jobs farmers posted near the provider's business, in its services'
@@ -9,7 +10,7 @@
 {% block meta %}<meta name="robots" content="noindex, nofollow">{% endblock meta %}
 {% block main %}
 <header class="acct-header">
-  <a class="acct-avatar text-decoration-none" href="{{ page.dashboard_href }}" aria-label="{{ t(key="dashboard.back") }}">{{ atoms::icon(name="fa-arrow-left") }}</a>
+  <div class="w-100">{{ back::back_link(href=page.dashboard_href, label=t(key="dashboard.back")) }}</div>
   <div>
     <h1 class="acct-name">{{ t(key="own_jobs.title") }}</h1>
     <span class="acct-role">{{ t(key="own_jobs.sub", days=page.days) }}</span>

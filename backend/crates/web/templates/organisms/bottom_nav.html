@@ -1,7 +1,8 @@
 {#- The thumb-reach tab bar (the top bar on a wide screen). Tabs and the active
     one come from the server; a `wide_only` tab shows on the wide bar only, a
-    `phone_only` one (the account tab, which the wide bar's account button
-    already covers) on the phone bar only. An `active_on_phone` tab is lit on
+    `phone_only` one ("my area": the account tab, the provider's or the
+    partner's, which the wide bar's account menu already holds) on the
+    phone bar only. An `active_on_phone` tab is lit on
     the phone bar only, in place of an active `wide_only` one it hides. -#}
 {% import "atoms/icon.html" as atoms %}
 {% macro bottom_nav(tabs) -%}

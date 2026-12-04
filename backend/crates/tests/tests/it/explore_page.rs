@@ -325,7 +325,8 @@ async fn near_me_services_take_turns_nearest_first() {
     let providers: Vec<&str> = page
         .split(r#"service-card__provider"#)
         .skip(1)
-        .filter_map(|card| card.split(r#"<span class="text-truncate">"#).nth(1))
+        .filter_map(|card| card.split(r#"<span class="text-truncate""#).nth(1))
+        .filter_map(|rest| rest.split_once('>').map(|(_, name)| name))
         .filter_map(|rest| rest.split("</span>").next())
         .collect();
     assert_eq!(

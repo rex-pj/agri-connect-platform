@@ -22,7 +22,7 @@
 
 <section class="list-results">
   {% if page.providers %}
-  <p class="list-count small text-muted"><strong>{{ page.total }}</strong> {{ t(key="directory.unit") }}{% if page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</p>
+  <h2 class="list-count small text-muted fw-normal lh-base"><strong>{{ page.total }}</strong> {{ t(key="directory.unit") }}{% if page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</h2>
   {#- The near-me banner after the first three cards, as on /services. -#}
   <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
     {% for p in page.providers | slice(end=3) %}<div class="col">{{ cards::provider_card(p=p) }}</div>{% endfor %}

@@ -50,7 +50,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app_state::AppState,
-    constants::IMAGE_FIELD,
+    constants::{ADMIN_TEXT_FILTER_MAX, IMAGE_FIELD},
     cookies::Flash,
     locale::Locale,
     pages::listing::{borrowed, without_page},
@@ -1256,12 +1256,13 @@ impl ListPosition {
         })
     }
 
-    /// The address words typed, trimmed and cut at 60 characters.
+    /// The address words typed, trimmed and cut at `ADMIN_TEXT_FILTER_MAX`
+    /// characters.
     pub fn area(&self) -> Option<&str> {
         let a = self.area.trim();
         let a = a
             .char_indices()
-            .nth(60)
+            .nth(ADMIN_TEXT_FILTER_MAX)
             .map_or(a, |(at, _)| a[..at].trim_end());
         Some(a).filter(|a| !a.is_empty() && !a.chars().any(char::is_control))
     }

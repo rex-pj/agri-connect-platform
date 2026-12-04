@@ -30,10 +30,12 @@
   --hairline: #e5e7eb;
   --text: #0c1a12;
   --text2: #2d4a38;
-  --muted: #5e7a68;
-  /* A price, and "ask for the price" where there is none: one pair for the
-     cards, the detail pages and the provider's service list. */
-  --price: #ea580c;
+  /* At least 4.5:1 on every tinted background (the admin's #f0f4f2 too). */
+  --muted: #557060;
+  /* A price, and "ask for the price" where there is none (told apart by its
+     words): the cards, the detail pages and the provider's service list.
+     Dark enough (5.2:1 on white) to read at the offer rows' small size. */
+  --price: #c2410c;
   --price-ask: #b45309;
 
   --shadow-card: 0 1px 3px rgba(6, 78, 59, 0.06), 0 4px 14px rgba(6, 78, 59, 0.09);
@@ -225,6 +227,38 @@ body {
   border-color: var(--a500) !important;
   color: var(--text) !important;
 }
+/* Bootstrap's outline greens, greys and reds fall under 4.5:1 on the tinted
+   backgrounds (page, admin): the brand green, and the darker grey and red
+   Bootstrap itself uses on hover. */
+.btn-outline-success {
+  --bs-btn-color: var(--p600);
+  --bs-btn-border-color: var(--p600);
+  --bs-btn-disabled-color: var(--p600);
+  --bs-btn-disabled-border-color: var(--p600);
+  --bs-btn-hover-bg: var(--p600);
+  --bs-btn-hover-border-color: var(--p600);
+  --bs-btn-active-bg: var(--p700);
+  --bs-btn-active-border-color: var(--p700);
+}
+.btn-outline-secondary {
+  --bs-btn-color: #5c636a;
+  --bs-btn-border-color: #5c636a;
+  --bs-btn-disabled-color: #5c636a;
+  --bs-btn-disabled-border-color: #5c636a;
+}
+.btn-outline-danger {
+  --bs-btn-color: #b02a37;
+  --bs-btn-border-color: #b02a37;
+  --bs-btn-disabled-color: #b02a37;
+  --bs-btn-disabled-border-color: #b02a37;
+}
+/* A link alone on its line (not in a sentence) a finger taps: 44 px tall. */
+.tap-link {
+  display: inline-flex;
+  align-items: center;
+  column-gap: 0.3em;
+  min-height: 44px;
+}
 
 /* ── Error page (organisms/error_card) ───────────────────────────────────── */
 .error-page {
@@ -331,6 +365,7 @@ body:has(.app-nav__search-row.open) .app-main {
 .app-nav__brand:hover,
 .app-nav__brand:active {
   display: flex;
+  min-height: 44px;
   min-width: 0;
   align-items: center;
   gap: 8px;
@@ -612,7 +647,7 @@ body:has(.app-nav__search-row.open) .app-main {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -876,11 +911,15 @@ body:has(.app-nav__search-row.open) .app-main {
   }
 }
 /* Below 400 px (360–390 px phones): tighter buttons, no chevron on the
-   language button. */
+   language button, the name a step smaller so it reads whole beside the
+   longer "EN". */
 @media (max-width: 399.98px) {
   .app-nav__brand,
   .app-nav__actions {
     gap: var(--sp-1);
+  }
+  .app-nav__brand {
+    font-size: var(--fs-base);
   }
   .app-nav .lang-menu__chevron {
     display: none;
@@ -1666,7 +1705,9 @@ body:has(.app-nav__search-row.open) .app-main {
 }
 .cat-item__label {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  /* Three lines at most: a long name (crop protection products) reads whole
+     in a 360 px row of four. */
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   /* Two lines kept for every label, so a row's tiles line up. */
@@ -1684,9 +1725,12 @@ body:has(.app-nav__search-row.open) .app-main {
 .cat-item--active .cat-item__label {
   color: var(--p700);
 }
+/* The button goes under the text when the two do not fit one line (a
+   phone, longer English labels), never squeezing the text to a word a line. */
 .geo-cta {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   width: 100%;
   align-items: center;
   justify-content: space-between;
@@ -1740,8 +1784,11 @@ body:has(.app-nav__search-row.open) .app-main {
     animation: none;
   }
 }
+/* The pin and at least 12rem of text, as the provider card's: the button
+   wraps under it only when it does not fit beside that. */
 .geo-cta__body {
   z-index: 1;
+  flex: 1 1 calc(52px + 16px + 12rem);
   min-width: 0;
   display: flex;
   align-items: center;
@@ -1953,6 +2000,17 @@ body:has(.app-nav__search-row.open) .app-main {
     font-size: var(--fs-sm);
   }
 }
+/* A two-column card on a phone: the number takes the whole button. */
+@container (max-width: 130px) {
+  .btn-call__icon {
+    display: none;
+  }
+}
+@container (max-width: 105px) {
+  .btn-call__num {
+    font-size: var(--fs-xs);
+  }
+}
 
 /* ── Home (pages/home) ───────────────────────────────────────────────────── */
 .home-categories {
@@ -2060,8 +2118,11 @@ body:has(.app-nav__search-row.open) .app-main {
   color: var(--p700);
   font-size: var(--fs-lg);
 }
+/* At least 12rem beside the icon: when the button does not fit beside that
+   too, the card (`flex-wrap`) puts it under the text instead of squeezing
+   the text to a word a line. */
 .provider-cta__text {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
@@ -2421,16 +2482,26 @@ body:has(.app-nav__search-row.open) .app-main {
   text-align: center;
   color: var(--p600);
 }
-.offer-rows__name {
+/* The name and its price share a line while the name keeps 10rem; a long
+   price goes under the name and wraps there, never squeezing it. */
+.offer-rows__body {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+.offer-rows__name {
+  flex: 1 1 10rem;
   min-width: 0;
   font-weight: 600;
 }
 .offer-rows__price {
+  min-width: 0;
   color: var(--price);
   font-size: var(--fs-sm);
   font-weight: 600;
-  white-space: nowrap;
 }
 .offer-rows__chevron {
   color: var(--muted);
@@ -2747,6 +2818,7 @@ body:has(.app-nav__search-row.open) .app-main {
 .contact-sheet__close {
   width: 44px;
   height: 44px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3891,6 +3963,8 @@ summary.acct-item__row:focus-visible {
 }
 .ash-logo {
   display: flex;
+  min-width: 44px;
+  min-height: 44px;
   align-items: center;
   gap: 8px;
   color: #fff;
@@ -4921,16 +4995,18 @@ summary.acct-item__row:focus-visible {
   width: auto;
 }
 /* Bootstrap's amber outline puts #ffc107 text on white (1.6:1): unreadable
-   in the sun. The word and icon take the dark amber; the border and the
-   hover fill stay amber. */
-.row-btn.btn-outline-warning {
+   in the sun. Every amber outline button (rows, record headers, the review
+   button and stars, share) takes the dark amber for its word and icon; the
+   border and the hover fill stay amber; a pressed or picked one (a review
+   star) is filled solid amber, apart from the hover. */
+.btn-outline-warning {
   --bs-btn-color: var(--a800);
   --bs-btn-border-color: var(--a500);
   --bs-btn-hover-color: var(--text);
   --bs-btn-hover-bg: var(--a200);
   --bs-btn-hover-border-color: var(--a500);
   --bs-btn-active-color: var(--text);
-  --bs-btn-active-bg: var(--a200);
+  --bs-btn-active-bg: var(--a500);
   --bs-btn-active-border-color: var(--a600);
 }
 .admin-actions .form-select {
@@ -5172,7 +5248,7 @@ summary.acct-item__row:focus-visible {
 }
 .admin-results__sort .form-select {
   width: auto;
-  min-height: 36px;
+  min-height: 44px;
   border-radius: 10px;
 }
 /* The status chips above a list (the chips row of
@@ -5365,6 +5441,11 @@ summary.acct-item__row:focus-visible {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* A permission is named by a whole sentence: its tag wraps on a phone. */
+.perm-chips .ac-tag {
+  white-space: normal;
+  border-radius: 8px;
 }
 
 /* ── Provider dashboard ─────────────────────────────────────────────────── */
@@ -6389,7 +6470,8 @@ summary.acct-item__row:focus-visible {
   background: var(--bg);
 }
 .md-editor__mode {
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6710,7 +6792,7 @@ summary.acct-item__row:focus-visible {
   font-size: var(--fs-sm);
 }
 .crumbs a {
-  min-height: 32px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   color: var(--p700);

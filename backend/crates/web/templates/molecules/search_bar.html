@@ -8,7 +8,7 @@
       <span class="visually-hidden">{{ t(key="common.search") }}</span>
       <input type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" enterkeyhint="search" minlength="{{ limits.search_min }}" required>
     </label>
-    <button type="submit" class="list-search__submit" aria-label="{{ t(key="common.search") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
+    <button type="submit" class="list-search__submit" aria-label="{{ t(key="common.search") }}" title="{{ t(key="common.search") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
   </div>
 </form>
 {%- endmacro search_bar %}

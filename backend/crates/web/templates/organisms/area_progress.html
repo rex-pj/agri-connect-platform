@@ -52,7 +52,7 @@
           {%- if a.label or a.name %}{% set name = a.label %}{% if a.nested %}{% set name = a.name %}{% endif %}
           {%- if href %}<a class="area-progress__link link-body-emphasis link-offset-2 link-underline-opacity-0 link-underline-opacity-75-hover" href="{{ href }}">{{ name }}</a>{% else %}{{ name }}{% endif %}
           {%- else %}<span class="text-muted">{{ t(key="demand.unplaced") }}</span>{% endif %}
-          {%- if a.steady %} <span class="badge rounded-pill text-bg-success">{{ t(key="demand.steady") }}</span>{% endif %}
+          {%- if a.steady %} <span class="badge rounded-pill text-bg-success" title="{{ t(key="demand.steady") }}: {{ t(key="admin_stats.steady_note", weeks=n, bar=bar) }}">{{ t(key="demand.steady") }}</span>{% endif %}
           {%- if wards %}{% set held = wards[loop.index0] %}{% else %}{% set held = 0 %}{% endif %}{% if held > 0 %}<span class="d-block small fw-normal text-muted">{{ t(key="demand.wards_count", count=held) }}</span>{% endif %}
         </th>
         <td>

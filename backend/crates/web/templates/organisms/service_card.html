@@ -28,14 +28,15 @@
             {% if s.image_file_id %}<img src="{{ file_url(id=s.image_file_id, variant="thumb") }}" alt="" loading="lazy" decoding="async">{% else %}{{ atoms::icon(name=s.category_icon | default(value="fa-tag")) }}{% endif %}
           </a>
           <div class="d-flex flex-column gap-1 min-w-0 flex-grow-1">
-            <h3 class="card-title fs-6 fw-bold mb-0 product-card__name"><a class="text-decoration-none text-dark" href="{{ s.href }}">{{ s.name }}</a></h3>
+            <h3 class="card-title fs-6 fw-bold mb-0 product-card__name"><a class="text-decoration-none text-dark" href="{{ s.href }}" title="{{ s.name }}">{{ s.name }}</a></h3>
             <span class="fw-bold product-card__price{% if not s.price_note %}-contact{% endif %}">{% if s.price_note %}{{ s.price_note | price_note }}{% else %}{{ t(key="price.ask") }}{% endif %}</span>
             {#- Without a photo the square already draws the category icon: the name alone here. -#}
-            {% if s.show_category %}<span class="text-muted small text-truncate">{% if s.image_file_id %}{{ atoms::icon(name=s.category_icon | default(value="fa-tag"), class="me-1") }}{% endif %}{{ s.category }}</span>{% endif %}
-            <p class="small mb-0 d-flex align-items-center gap-1 min-w-0 service-card__provider">{{ atoms::icon(name="fa-shop", class="text-muted") }} <span class="text-truncate">{{ s.provider_name }}</span>{% if s.provider_verified %}{{ badge::badge(text=t(key="status.verified"), icon="fa-circle-check", class="flex-shrink-0", compact=true) }}{% endif %}</p>
+            {% if s.show_category %}<span class="text-muted small text-truncate" title="{{ s.category }}">{% if s.image_file_id %}{{ atoms::icon(name=s.category_icon | default(value="fa-tag"), class="me-1") }}{% endif %}{{ s.category }}</span>{% endif %}
+            <p class="small mb-0 d-flex align-items-center gap-1 min-w-0 service-card__provider">{{ atoms::icon(name="fa-shop", class="text-muted") }} <span class="text-truncate" title="{{ s.provider_name }}">{{ s.provider_name }}</span>{% if s.provider_verified %}{{ badge::badge(text=t(key="status.verified"), icon="fa-circle-check", class="flex-shrink-0", compact=true) }}{% endif %}</p>
             {% if s.rating %}<p class="small mb-0">{{ rating::rating_line(r=s.rating, compact=true) }}</p>{% endif %}
             {% if s.distance_m or s.locality %}
-            <p class="text-muted small mb-0 d-flex align-items-center gap-1 min-w-0">{{ atoms::icon(name="fa-location-dot") }} <span class="text-truncate">{% if s.distance_m %}{{ t(key="distance.away") }} <strong>{{ s.distance_m | distance }}</strong>{% else %}{{ s.locality }}{% endif %}</span></p>
+            {% if s.distance_m %}{% set away = s.distance_m | distance %}{% set where = t(key="distance.away") ~ " " ~ away %}{% else %}{% set away = "" %}{% set where = s.locality %}{% endif %}
+            <p class="text-muted small mb-0 d-flex align-items-center gap-1 min-w-0">{{ atoms::icon(name="fa-location-dot") }} <span class="text-truncate" title="{{ where }}">{% if away %}{{ t(key="distance.away") }} <strong>{{ away }}</strong>{% else %}{{ where }}{% endif %}</span></p>
             {% endif %}
           </div>
         </div>

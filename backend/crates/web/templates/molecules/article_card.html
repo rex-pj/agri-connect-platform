@@ -13,8 +13,8 @@
   <span class="article-card__thumb">{% if a.cover_file_id %}<img src="{{ file_url(id=a.cover_file_id, variant="thumb") }}" alt="" loading="lazy" width="120" height="120">{% elif a.kind == "guide" %}{{ atoms::icon(name="fa-seedling") }}{% else %}{{ atoms::icon(name="fa-newspaper") }}{% endif %}</span>
   <span class="article-card__text">
     <span class="article-card__meta">{{ meta::kind_pill(kind=a.kind) }}{% if a.is_pinned %} {{ atoms::icon(name="fa-thumbtack") }}{% endif %} {{ meta::age(a=a) }}{% if a.province_name %} · {{ a.province_name }}{% endif %}</span>
-    <strong class="article-card__title">{{ a.title }}</strong>
-    {% if summary and a.summary %}<span class="article-card__summary">{{ a.summary }}</span>{% endif %}
+    <strong class="article-card__title" title="{{ a.title }}">{{ a.title }}</strong>
+    {% if summary and a.summary %}<span class="article-card__summary" title="{{ a.summary }}">{{ a.summary }}</span>{% endif %}
   </span>
 </a>
 {%- endmacro article_card %}
@@ -26,8 +26,8 @@
   </span>
   <span class="article-feature__text">
     <span class="article-card__meta">{{ meta::kind_pill(kind=a.kind) }}{% if a.is_pinned %} {{ atoms::icon(name="fa-thumbtack") }}{% endif %} {{ meta::age(a=a) }}</span>
-    <strong class="article-feature__title">{{ a.title }}</strong>
-    {% if a.summary %}<span class="article-feature__summary">{{ a.summary }}</span>{% endif %}
+    <strong class="article-feature__title" title="{{ a.title }}">{{ a.title }}</strong>
+    {% if a.summary %}<span class="article-feature__summary" title="{{ a.summary }}">{{ a.summary }}</span>{% endif %}
   </span>
 </a>
 {%- endmacro article_feature %}

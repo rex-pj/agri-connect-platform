@@ -40,7 +40,7 @@
           <option value="">{{ t(key="explore.choose_area") }}</option>
           {% for l in page.locations %}<option value="{{ l.id }}">{{ l.label }}</option>{% endfor %}
         </select>
-        <button type="submit" class="btn btn-light" aria-label="{{ t(key="explore.search_area") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
+        <button type="submit" class="btn btn-light" aria-label="{{ t(key="explore.search_area") }}" title="{{ t(key="explore.search_area") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
       </div>
     </form>
     {% endif %}
@@ -80,7 +80,7 @@
     {% if page.sponsored or page.services %}
     {% if page.sponsored %}
     <div class="list-break mt-0" aria-label="{{ t(key="partner_area.tag") }}">
-      <p class="list-count small"><span class="badge rounded-pill border text-body-secondary bg-body">{{ t(key="partner_area.tag") }}</span></p>
+      <p class="list-count small"><span class="badge rounded-pill border text-body-secondary bg-body" title="{{ t(key="partner_area.tag_hint") }}">{{ t(key="partner_area.tag") }}</span> <span class="text-muted">{{ t(key="partner_area.tag_hint") }}</span></p>
       {{ services::service_grid(services=page.sponsored) }}
     </div>
     {% endif %}

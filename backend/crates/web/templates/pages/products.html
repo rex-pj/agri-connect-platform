@@ -22,7 +22,7 @@
 
 <section class="list-results">
   {% if page.result.items %}
-  <p class="list-count small text-muted"><strong>{{ page.result.total }}</strong> {{ t(key="products.unit") }}{% if page.filters and page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</p>
+  <h2 class="list-count small text-muted fw-normal lh-base"><strong>{{ page.result.total }}</strong> {{ t(key="products.unit") }}{% if page.filters and page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</h2>
   <div class="row row-cols-2 row-cols-md-3 row-cols-lg-5 row-cols-xl-6 g-2 g-md-3">
     {% for p in page.result.items %}<div class="col">{{ cards::product_card(p=p) }}</div>{% endfor %}
   </div>

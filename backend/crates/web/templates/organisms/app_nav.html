@@ -17,7 +17,7 @@
       <span class="app-nav__name" title="{{ site_name }}">{{ site_name }}</span>
     </a>
     <div class="app-nav__actions">
-      <a class="app-nav__icon-btn" href="{{ shell.search_url }}" role="button" aria-label="{{ t(key="common.search") }}" x-on:click.prevent="toggle" :class="buttonClass" :aria-expanded="expanded">
+      <a class="app-nav__icon-btn" href="{{ shell.search_url }}" role="button" aria-label="{{ t(key="common.search") }}" title="{{ t(key="common.search") }}" x-on:click.prevent="toggle" :class="buttonClass" :aria-expanded="expanded">
         <span x-show="closed">{{ atoms::icon(name="fa-magnifying-glass") }}</span>
         <span x-show="open" x-cloak>{{ atoms::icon(name="fa-xmark") }}</span>
       </a>
@@ -34,7 +34,7 @@
       <form class="app-nav__search" action="{{ shell.search_url }}" method="get" role="search">
         <span class="app-nav__search-icon">{{ atoms::icon(name="fa-magnifying-glass") }}</span>
         <input class="app-nav__search-input" type="search" name="q" value="{{ shell.search_query }}" placeholder="{{ t(key="nav_bar.search_placeholder") }}" aria-label="{{ t(key="common.search") }}" enterkeyhint="search" minlength="{{ limits.search_min }}" required x-ref="input" :tabindex="tabIndex">
-        <button type="submit" class="app-nav__search-btn" aria-label="{{ t(key="common.search") }}" :tabindex="tabIndex">{{ atoms::icon(name="fa-arrow-right") }}</button>
+        <button type="submit" class="app-nav__search-btn" aria-label="{{ t(key="common.search") }}" title="{{ t(key="common.search") }}" :tabindex="tabIndex">{{ atoms::icon(name="fa-arrow-right") }}</button>
       </form>
     </div>
   </div>

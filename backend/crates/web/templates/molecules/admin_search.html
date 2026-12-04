@@ -33,12 +33,12 @@
     </div>
     {% endif %}
     {% if has_options %}
-    <button type="button" class="btn btn-outline-secondary admin-toolbar__more" aria-controls="admin-filters" x-cloak x-on:click="toggle" :class="buttonClass" :aria-expanded="expanded">
+    <button type="button" class="btn btn-outline-secondary admin-toolbar__more" aria-controls="admin-filters" title="{{ t(key="admin_search.filters") }}" x-cloak x-on:click="toggle" :class="buttonClass" :aria-expanded="expanded">
       {{ atoms::icon(name="fa-sliders") }}<span class="d-none d-sm-inline">{{ t(key="admin_search.filters") }}</span>{% if s.filters_on %}<span class="admin-toolbar__badge">{{ s.filters_on }}</span>{% endif %}
     </button>
     {% endif %}
     {% if s.searchable %}
-    <button class="btn btn-success admin-toolbar__go" type="submit">{{ atoms::icon(name="fa-magnifying-glass", class="d-sm-none") }}<span class="d-none d-sm-inline">{{ t(key="common.search") }}</span><span class="visually-hidden d-sm-none">{{ t(key="common.search") }}</span></button>
+    <button class="btn btn-success admin-toolbar__go" type="submit" title="{{ t(key="common.search") }}">{{ atoms::icon(name="fa-magnifying-glass", class="d-sm-none") }}<span class="d-none d-sm-inline">{{ t(key="common.search") }}</span><span class="visually-hidden d-sm-none">{{ t(key="common.search") }}</span></button>
     {% endif %}
   </div>
   {% endif %}
@@ -65,7 +65,7 @@
         {% for x in s.texts %}
         <div class="admin-toolbar__item">
           <label class="admin-toolbar__caption" for="admin-text-{{ x.name }}">{{ x.label }}</label>
-          <input class="form-control" id="admin-text-{{ x.name }}" type="search" name="{{ x.name }}" value="{{ x.value }}" placeholder="{{ x.placeholder }}" maxlength="60" enterkeyhint="search" autocomplete="off" x-on:change="submit">
+          <input class="form-control" id="admin-text-{{ x.name }}" type="search" name="{{ x.name }}" value="{{ x.value }}" placeholder="{{ x.placeholder }}" maxlength="{{ limits.text_filter_max }}" enterkeyhint="search" autocomplete="off" x-on:change="submit">
         </div>
         {% endfor %}
         {% if s.dated %}

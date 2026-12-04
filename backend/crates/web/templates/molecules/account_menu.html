@@ -8,7 +8,7 @@
 {% import "atoms/icon.html" as atoms %}
 {% macro account_menu(menu, label, label_class="") -%}
 <div class="app-nav__profile" x-data="profileMenu" x-on:nav-search-opened.window="close" x-on:language-menu-opened.window="close" x-on:keydown.escape.window="close">
-  <a class="app-nav__login" href="{{ url_for(name='account') }}" role="button" aria-haspopup="true" aria-label="{{ label }}"x-on:click.prevent="toggle" :class="buttonClass" :aria-expanded="expanded">
+  <a class="app-nav__login" href="{{ url_for(name='account') }}" role="button" aria-haspopup="true" aria-label="{{ label }}" title="{{ label }}" x-on:click.prevent="toggle" :class="buttonClass" :aria-expanded="expanded">
     {{ atoms::icon(name="fa-circle-user") }}
     <span class="app-nav__login-label {{ label_class }}">{{ label }}</span>
     <span class="app-nav__chevron" :class="chevronClass">{{ atoms::icon(name="fa-chevron-down") }}</span>

@@ -189,7 +189,12 @@ async fn a_partner_pays_for_an_area_reads_its_report_and_sponsors_a_shop() {
         .find("Phun drone thuong")
         .expect("the others still shown");
     assert!(tag < first && first < other, "sponsored first");
-    assert_eq!(near.matches("Phun drone taitro").count(), 1, "never twice");
+    // Its card once (the name is also its link's hover title).
+    assert_eq!(
+        near.matches(">Phun drone taitro<").count(),
+        1,
+        "never twice"
+    );
 
     // Renewed at a new price: edited in place, the area stays.
     let res = send(

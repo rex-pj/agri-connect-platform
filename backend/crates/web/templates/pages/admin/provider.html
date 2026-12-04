@@ -49,7 +49,7 @@
     <p class="small mb-0">{{ atoms::icon(name="fa-store", class="text-muted") }} {% if p.is_active %}{{ t(key="admin.provider_on") }}{% else %}{{ t(key="admin.provider_off") }}{% endif %}</p>
     {% if not p.is_active %}{% set off = b.history | filter(attribute="action", value="deactivate_provider") | first %}{% if off %}{{ history::last_change(row=off) }}{% endif %}{% endif %}
     {% if p.is_verified %}{% set granted = b.history | filter(attribute="action", value="verify_provider") | first %}{% if granted %}{{ history::last_change(row=granted) }}{% endif %}{% endif %}
-    <p class="small mb-0">{{ atoms::icon(name="fa-user", class="text-muted") }} {% if p.linked_email %}{{ t(key="admin.linked_before") }} {% if b.linked_user_href %}<a class="fw-bold" href="{{ b.linked_user_href }}">{{ p.linked_email }}</a>{% else %}<strong>{{ p.linked_email }}</strong>{% endif %}{{ t(key="admin.linked_after") }}{% else %}{{ t(key="admin.no_account") }}{% endif %}</p>
+    <p class="small mb-0">{{ atoms::icon(name="fa-user", class="text-muted") }} {% if p.linked_email %}{{ t(key="admin.linked_before") }} {% if b.linked_user_href %}<a class="fw-bold text-break" href="{{ b.linked_user_href }}">{{ p.linked_email }}</a>{% else %}<strong class="text-break">{{ p.linked_email }}</strong>{% endif %}{{ t(key="admin.linked_after") }}{% else %}{{ t(key="admin.no_account") }}{% endif %}</p>
     {% if p.linked_email and not p.email_verified %}<p class="small text-warning-emphasis mb-0">{{ atoms::icon(name="fa-envelope-circle-check") }} {{ t(key="admin.email_unconfirmed") }}</p>{% endif %}
   </section>
 

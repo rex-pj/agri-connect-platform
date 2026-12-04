@@ -38,7 +38,7 @@
     <h2 class="visually-hidden" id="status-title">{{ t(key="admin.status_now") }}</h2>
     <p class="small mb-0">{{ atoms::icon(name="fa-handshake", class="text-muted") }} {% if p.is_active %}{{ t(key="partner.on") }}{% else %}{{ t(key="partner.off") }}{% endif %}</p>
     {% if not p.is_active %}{% set off = b.history | filter(attribute="action", value="hide_partner") | first %}{% if off %}{{ history::last_change(row=off) }}{% endif %}{% endif %}
-    <p class="small mb-0">{{ atoms::icon(name="fa-user", class="text-muted") }} {% if p.account_email %}{{ t(key="admin.linked_before") }} {% if b.account_href %}<a class="fw-bold" href="{{ b.account_href }}">{{ p.account_email }}</a>{% else %}<strong>{{ p.account_email }}</strong>{% endif %}{{ t(key="partner.linked_after") }}{% else %}{{ t(key="partner.no_account") }}{% endif %}</p>
+    <p class="small mb-0">{{ atoms::icon(name="fa-user", class="text-muted") }} {% if p.account_email %}{{ t(key="admin.linked_before") }} {% if b.account_href %}<a class="fw-bold text-break" href="{{ b.account_href }}">{{ p.account_email }}</a>{% else %}<strong class="text-break">{{ p.account_email }}</strong>{% endif %}{{ t(key="partner.linked_after") }}{% else %}{{ t(key="partner.no_account") }}{% endif %}</p>
     <p class="small mb-0">{{ atoms::icon(name="fa-file-signature", class="text-muted") }} {{ t(key="partner.in_force_line", count=p.contracts_in_force) }} · <strong>{{ p.monthly_revenue | vnd }}</strong> {{ t(key="partner.per_month") }}</p>
   </section>
 

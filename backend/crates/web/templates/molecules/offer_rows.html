@@ -5,7 +5,7 @@
 {% macro offer_rows(items) -%}
 <ul class="offer-rows">
   {% for o in items %}
-  <li><a class="offer-rows__link" href="{{ o.href }}"><span class="offer-rows__icon">{{ atoms::icon(name=o.category_icon | default(value="fa-tag")) }}</span><span class="offer-rows__name">{{ o.name }}</span>{% if o.price_note %}<span class="offer-rows__price">{{ o.price_note | price_note }}</span>{% endif %}{{ atoms::icon(name="fa-chevron-right", class="offer-rows__chevron") }}</a></li>
+  <li><a class="offer-rows__link" href="{{ o.href }}"><span class="offer-rows__icon">{{ atoms::icon(name=o.category_icon | default(value="fa-tag")) }}</span><span class="offer-rows__body"><span class="offer-rows__name">{{ o.name }}</span>{% if o.price_note %}<span class="offer-rows__price">{{ o.price_note | price_note }}</span>{% endif %}</span>{{ atoms::icon(name="fa-chevron-right", class="offer-rows__chevron") }}</a></li>
   {% endfor %}
 </ul>
 {%- endmacro offer_rows %}

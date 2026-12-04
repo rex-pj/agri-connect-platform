@@ -35,7 +35,9 @@ use tera::{Tera, Value};
 
 use crate::{
     app_state::AppState,
-    constants::{km, EXPLORE_DEFAULT_RADIUS_M, MAP_ATTRIBUTION_URL, ZALO_CHAT_URL},
+    constants::{
+        km, ADMIN_TEXT_FILTER_MAX, EXPLORE_DEFAULT_RADIUS_M, MAP_ATTRIBUTION_URL, ZALO_CHAT_URL,
+    },
     extract::ApiPath,
     locale::{fill, Lang, Locale, Locales},
     middleware::page_settings,
@@ -154,6 +156,8 @@ struct FieldLimits {
     /// `SEARCH_QUERY_MAX`: the longest search kept, an admin search box's
     /// `maxlength`.
     search_max: usize,
+    /// `ADMIN_TEXT_FILTER_MAX`: an admin list's word filter box.
+    text_filter_max: usize,
     coded_name_max: usize,
     commodity_name_max: usize,
     crop_name_max: usize,
@@ -215,6 +219,7 @@ const FIELD_LIMITS: FieldLimits = FieldLimits {
     audit_reason_max: AUDIT_REASON_MAX,
     search_min: SEARCH_QUERY_MIN,
     search_max: SEARCH_QUERY_MAX,
+    text_filter_max: ADMIN_TEXT_FILTER_MAX,
     coded_name_max: CODED_NAME_MAX,
     commodity_name_max: COMMODITY_NAME_MAX,
     crop_name_max: CROP_NAME_MAX,

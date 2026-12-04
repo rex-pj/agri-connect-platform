@@ -22,6 +22,9 @@
     `page` is web::pages::home::HomePage. -#}
 {% block title %}{{ site.name }} | {{ site.tagline }}{% endblock title %}
 {% block main %}
+{#- The page's title for a screen reader and search engines: the top bar
+    already shows the name. -#}
+<h1 class="visually-hidden">{{ site.name }}: {{ site.tagline }}</h1>
 {{ banner::alert_banner(alerts=page.alerts) }}
 <div class="home-categories home-categories--strip">
   {% for row in page.rows %}

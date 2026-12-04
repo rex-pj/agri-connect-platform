@@ -10,9 +10,12 @@ use axum::{
 use infrastructure::entities::{business, user};
 use integration_tests::{
     body_text, categories_of, create_product, env_with_origin, get_page, install_admin, json_body,
-    register_provider, send, sign_in, with_product_category, Env,
+    post_form, register_provider, send, sign_in, with_product_category, Env,
 };
+use scraper::{Html, Selector};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+
+use crate::ux_css::{drawn_at, DESKTOP_PX, PHONE_PX};
 
 /// A provider "nongdan" with one product and one service; returns
 /// (business id, user id, product id, service id).
@@ -212,4 +215,117 @@ async fn the_former_admin_provider_addresses_move_for_good() {
         assert_eq!(res.headers()[header::LOCATION], new);
     }
     e.cleanup().await;
+}
+
+/// The tabs of the bar a page draws at `width` px, by href.
+fn bar_tabs(html: &str, width: f64) -> Vec<String> {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse(".bottom-nav a[href]").unwrap();
+    doc.select(&sel)
+        .filter(|a| drawn_at(*a, width))
+        .map(|a| a.value().attr("href").unwrap().to_owned())
+        .collect()
+}
+
+/// Whether the account menu of the top bar links to `href`.
+fn in_account_menu(html: &str, href: &str) -> bool {
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse(".app-nav__dropdown a[href]").unwrap();
+    let found = doc
+        .select(&sel)
+        .any(|a| a.value().attr("href") == Some(href));
+    found
+}
+
+/// F1 (bug fix-ux-audit-batch2, the user's decision): on the wide top bar
+/// (1200 and 1280 px) a provider's "my area" ("Quản lý" / "Manage") and a
+/// partner's ("Báo cáo" / "My report") are not tabs: the bar has the same
+/// tabs as a visitor's, and "my area" is reached from the account menu, as
+/// the admin's panel already is. The phone's bottom bar (360 px), which has
+/// no account button, keeps it. In Vietnamese and in English.
+#[tokio::test]
+#[ignore = "needs TEST_DATABASE_URL"]
+async fn tc_5_my_area_is_in_the_account_menu_not_a_wide_bar_tab() {
+    let e = env_with_origin().await;
+    let admin = install_admin(&e).await;
+    register_provider(&e.state, "nongdan", "0901234567").await;
+    let provider = sign_in(&e, "nongdan", "matkhau123").await;
+    // A partner with an account, as an admin creates one.
+    let res = send(
+        &e.router,
+        post_form(
+            "/admin/partners",
+            &[
+                ("name", "Dai ly Drone"),
+                ("kind", "dealer"),
+                ("phone", "0912000111"),
+            ],
+            Some(&admin),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::SEE_OTHER);
+    let partner_page = res.headers()[header::LOCATION].to_str().unwrap();
+    let partner_page = partner_page.split('?').next().unwrap().to_owned();
+    let res = send(
+        &e.router,
+        post_form(
+            &format!("{partner_page}/account"),
+            &[
+                ("email", "dailydrone@example.vn"),
+                ("password", "matkhau123"),
+            ],
+            Some(&admin),
+        ),
+    )
+    .await;
+    assert_eq!(res.status(), StatusCode::SEE_OTHER);
+    let partner = sign_in(&e, "dailydrone", "matkhau123").await;
+
+    let mut problems = Vec::new();
+    for lang in ["vi", "en"] {
+        let with_lang = |c: Option<&str>| match c {
+            Some(c) => format!("{c}; lang={lang}"),
+            None => format!("lang={lang}"),
+        };
+        let visitor = page(&e, "/", Some(&with_lang(None))).await;
+        for (who, cookie, area) in [
+            ("provider", &provider, "/provider/dashboard"),
+            ("partner", &partner, "/partner"),
+        ] {
+            let html = page(&e, "/", Some(&with_lang(Some(cookie)))).await;
+            if !bar_tabs(&html, PHONE_PX).iter().any(|h| h == area) {
+                problems.push(format!(
+                    "{lang} {who}: the phone bar at {PHONE_PX} px lost {area}"
+                ));
+            }
+            if !in_account_menu(&html, area) {
+                problems.push(format!("{lang} {who}: the account menu has no {area}"));
+            }
+            for width in [1200.0, DESKTOP_PX] {
+                let wide = bar_tabs(&html, width);
+                if wide.iter().any(|h| h == area) {
+                    problems.push(format!(
+                        "{lang} {who}: {area} is a tab of the wide bar at {width} px \
+                         (tabs: {wide:?})"
+                    ));
+                }
+                let visitor_tabs = bar_tabs(&visitor, width);
+                if wide.len() != visitor_tabs.len() {
+                    problems.push(format!(
+                        "{lang} {who}: {} tabs on the wide bar at {width} px, a visitor has {} \
+                         ({wide:?} vs {visitor_tabs:?})",
+                        wide.len(),
+                        visitor_tabs.len()
+                    ));
+                }
+            }
+        }
+    }
+    e.cleanup().await;
+    assert!(
+        problems.is_empty(),
+        "\"my area\" on the wide bar:\n{}",
+        problems.join("\n")
+    );
 }

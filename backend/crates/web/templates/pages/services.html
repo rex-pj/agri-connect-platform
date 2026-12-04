@@ -29,7 +29,7 @@
 {% if shell.features.near_me %}{% set near_href = page.near_href %}{% else %}{% set near_href = "" %}{% endif %}
 <section class="list-results">
   {% if page.services %}
-  <p class="list-count small text-muted"><strong>{{ page.total }}</strong> {{ t(key="services.unit") }}{% if page.filters and page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</p>
+  <h2 class="list-count small text-muted fw-normal lh-base"><strong>{{ page.total }}</strong> {{ t(key="services.unit") }}{% if page.filters and page.filters.q %} {{ t(key="list.for_query", q=page.filters.q) }}{% endif %}</h2>
   {#- The near-me banner after the first three cards: the results come first,
       the other way to look comes before the rest. -#}
   {{ cards::service_grid(services=page.services | slice(end=3)) }}

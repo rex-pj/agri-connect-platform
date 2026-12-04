@@ -6,12 +6,13 @@
     badge and address on the provider's own page. It leaves room below for
     the first card, which is lifted onto it. -#}
 {% import "atoms/icon.html" as atoms %}
+{% import "atoms/back_link.html" as back %}
 {% import "atoms/badge.html" as badge %}
 {% import "molecules/share_button.html" as share %}
 {% import "molecules/manage_link.html" as manage_link %}
 {% macro detail_hero(title, share_text, back_href, back_label, manage, verified=false, address="") -%}
 <header class="page-hero page-hero--lift">
-  <a class="back-link" href="{{ back_href }}">{{ atoms::icon(name="fa-arrow-left") }} {{ back_label }}</a>
+  {{ back::back_link(href=back_href, label=back_label) }}
   <div class="detail-hero__row">
     <h1 class="page-hero__title detail-hero__title">{{ title }}</h1>
     <div class="detail-hero__tools">

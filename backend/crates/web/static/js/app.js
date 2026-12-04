@@ -245,11 +245,16 @@ document.addEventListener("alpine:init", () => {
         box.closest("[data-places-of]")?.classList.contains("is-off") ?? false;
       const bar = [...form.querySelectorAll(`[data-room="${place}"]`)];
       const used = bar.filter((box) => box.checked && !isOff(box)).length;
-      for (const box of bar) box.disabled = !box.checked && !isOff(box) && used >= max;
-      const text = used > max ? this.$el.dataset.roomOverText : this.$el.dataset.roomText;
-      return text
+      const text = (used > max ? this.$el.dataset.roomOverText : this.$el.dataset.roomText)
         .replace("{used}", String(used))
         .replace("{max}", String(max));
+      // A greyed box says why on hover: the room line, which sits away
+      // from the form on a phone.
+      for (const box of bar) {
+        box.disabled = !box.checked && !isOff(box) && used >= max;
+        (box.closest(".form-check") ?? box).title = box.disabled ? text : "";
+      }
+      return text;
     },
   }));
 
@@ -1074,7 +1079,10 @@ document.addEventListener("alpine:init", () => {
         const data = this.$root.dataset;
         const [min, max] = [Number(data.zoomMin), Number(data.zoomMax)];
         const point = this.point();
-        map = L.map(holder, { minZoom: min, maxZoom: max });
+        // Leaflet's own zoom buttons are titled in English: ours, in the
+        // page's language.
+        map = L.map(holder, { minZoom: min, maxZoom: max, zoomControl: false });
+        L.control.zoom({ zoomInTitle: data.textZoomIn, zoomOutTitle: data.textZoomOut }).addTo(map);
         map.attributionControl.setPrefix(false);
         // Leaflet takes the credit line as markup: build the link, never
         // concatenate the words into HTML.

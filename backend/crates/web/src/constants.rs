@@ -201,3 +201,7 @@ pub(crate) const COLOR_PRESETS: &[&str] = &[
 /// What the colour box shows before a colour is chosen (a colour box always
 /// holds one): the platform's green.
 pub(crate) const COLOR_DEFAULT: &str = "#065f46";
+
+/// The longest text an admin list's word filter keeps (the providers'
+/// address filter, `ListPosition::area`), the box's `maxlength` too.
+pub(crate) const ADMIN_TEXT_FILTER_MAX: usize = 60;

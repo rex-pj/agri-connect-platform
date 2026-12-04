@@ -7,7 +7,7 @@
 {% import "atoms/icon.html" as atoms %}
 {% macro share_button(title, text, url="", label="", card=false) -%}
 <span class="share" x-data="shareButton" x-cloak data-title="{{ title }}" data-text="{{ text }}" data-copied="{{ t(key="share.copied") }}"{% if url %} data-url="{{ url }}"{% endif %}>
-  {% if label %}<button type="button" class="btn btn-outline-warning w-100" x-on:click="share">{{ atoms::icon(name="fa-star") }} {{ label }}</button>{% else %}<button type="button" class="{% if card %}share__card-btn{% else %}hero-icon-btn{% endif %}" aria-label="{{ t(key="share.label") }}" x-on:click="share">{{ atoms::icon(name="fa-share-nodes") }}</button>{% endif %}
+  {% if label %}<button type="button" class="btn btn-outline-warning w-100" x-on:click="share">{{ atoms::icon(name="fa-star") }} {{ label }}</button>{% else %}<button type="button" class="{% if card %}share__card-btn{% else %}hero-icon-btn{% endif %}" aria-label="{{ t(key="share.label") }}" title="{{ t(key="share.label") }}" x-on:click="share">{{ atoms::icon(name="fa-share-nodes") }}</button>{% endif %}
   <span class="share__status" role="status" x-text="status"></span>
 </span>
 {%- endmacro share_button %}

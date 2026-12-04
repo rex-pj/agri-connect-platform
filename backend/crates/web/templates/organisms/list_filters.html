@@ -12,11 +12,11 @@
       <span class="visually-hidden">{{ f.placeholder }}</span>
       <input type="search" name="q" value="{{ f.q }}" placeholder="{{ f.placeholder }}" enterkeyhint="search" minlength="{{ limits.search_min }}">
     </label>
-    <button type="button" class="list-search__toggle" aria-label="{{ t(key="filters.label") }}" aria-controls="list-filters" x-cloak x-on:click="toggle" :class="buttonClass" :aria-expanded="expanded">
+    <button type="button" class="list-search__toggle" aria-label="{{ t(key="filters.label") }}" title="{{ t(key="filters.label") }}" aria-controls="list-filters" x-cloak x-on:click="toggle" :class="buttonClass" :aria-expanded="expanded">
       {{ atoms::icon(name="fa-sliders") }}
       {% if f.active %}<span class="list-search__badge">{{ f.active }}</span>{% endif %}
     </button>
-    <button type="submit" class="list-search__submit" aria-label="{{ t(key="common.search") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
+    <button type="submit" class="list-search__submit" aria-label="{{ t(key="common.search") }}" title="{{ t(key="common.search") }}">{{ atoms::icon(name="fa-arrow-right") }}</button>
   </div>
 
   <div class="filter-panel" id="list-filters" :class="panelClass">

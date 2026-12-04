@@ -61,7 +61,9 @@ pub(crate) struct Tab {
     pub active_on_phone: bool,
     /// Only on the wide top bar: a phone's tab bar has room for five.
     pub wide_only: bool,
-    /// Only on a phone's tab bar: the wide top bar has the account button.
+    /// Only on a phone's tab bar: the wide top bar has the account button,
+    /// whose menu holds "my area" (the account tab, the provider's or the
+    /// partner's).
     pub phone_only: bool,
 }
 
@@ -687,7 +689,9 @@ fn tabs(
             active: active(&area),
             active_on_phone: false,
             wide_only: false,
-            phone_only: area.route == ACCOUNT.route,
+            // The wide bar's account menu leads to every area (and the
+            // account page), so "my area" is a tab on the phone bar only.
+            phone_only: true,
             link: area.link(locale),
         }))
         .collect()

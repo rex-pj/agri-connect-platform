@@ -17,12 +17,12 @@
     <thead class="admin-table-head">
       <tr>
         <th scope="col">{{ t(key="demand.category") }}</th>
-        {% for w in r.weeks %}<th scope="col" class="text-end{% if loop.index <= week_count - 4 %} d-none d-md-table-cell{% endif %}"><time datetime="{{ w.starts_on }}">{{ w.starts_on | day_month }}</time></th>{% endfor %}
+        {% for w in r.weeks %}<th scope="col" class="text-end{% if loop.index <= week_count - 4 %} d-none d-md-table-cell{% endif %}" title="{{ w.starts_on | day_month }} - {{ w.ends_on | day_month }}"><time datetime="{{ w.starts_on }}">{{ w.starts_on | day_month }}</time></th>{% endfor %}
         <th scope="col" class="text-end">{{ t(key="demand.total") }}</th>
         <th scope="col" class="text-end">{{ t(key="demand.calls") }}</th>
         <th scope="col" class="text-end">{{ t(key="demand.zalo") }}</th>
         <th scope="col" class="text-end">{{ t(key="demand.inquiries") }}</th>
-        <th scope="col" class="text-end">{{ t(key="demand.people") }}</th>
+        <th scope="col" class="text-end" title="{{ t(key="demand.people_hint") }}">{{ t(key="demand.people") }}</th>
       </tr>
     </thead>
     <tbody>

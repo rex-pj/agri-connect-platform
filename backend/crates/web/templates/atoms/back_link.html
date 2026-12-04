@@ -1,0 +1,7 @@
+{#- The way back on a green header: an arrow and where it leads, in words
+    (never the arrow alone: a tooltip never shows on a phone). The public
+    heroes and the provider's own pages share it. -#}
+{% import "atoms/icon.html" as atoms %}
+{% macro back_link(href, label) -%}
+<a class="back-link" href="{{ href }}">{{ atoms::icon(name="fa-arrow-left") }} {{ label }}</a>
+{%- endmacro back_link %}

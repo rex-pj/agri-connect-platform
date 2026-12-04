@@ -6,7 +6,8 @@
 {#- One role, as a record page: the header (its name and description, the
     way back: `b.header`), then its permission grid, and beside it on a wide
     screen who changed its grants, when and why. Each box is named
-    `perm.<key>`; the form works without JS. Read-only for visitors who may
+    `perm.<key>`; the form works without JS. A key the role may not take
+    is greyed, its reason on hover and once under its group. Read-only for visitors who may
     not manage grants. `page.body` is web::pages::admin::roles::RolePage. -#}
 {% block title %}{{ page.body.role.name }} | {{ site.name }} Admin{% endblock title %}
 {% block content %}
@@ -22,8 +23,9 @@
         {% for g in b.groups %}
         <fieldset class="admin-card grant-group"{% if not b.editable %} disabled{% endif %}>
           <legend class="grant-group__label">{{ g.label }}</legend>
+          {% if b.editable and g.permissions | filter(attribute="grantable", value=false) | length > 0 %}<p class="small text-muted mb-2">{{ t(key="admin.not_grantable") }}</p>{% endif %}
           {% for p in g.permissions %}
-          <div class="form-check grant-row">
+          <div class="form-check grant-row"{% if not p.grantable %} title="{{ t(key="admin.not_grantable") }}"{% endif %}>
             <input class="form-check-input" type="checkbox" id="perm-{{ p.code }}" name="{{ b.field_prefix }}{{ p.code }}"{% if p.granted and p.grantable %} checked{% endif %}{% if not p.grantable %} disabled{% endif %}>
             <label class="form-check-label" for="perm-{{ p.code }}">{{ p.name }} <code class="grant-row__code">{{ p.code }}</code></label>
           </div>

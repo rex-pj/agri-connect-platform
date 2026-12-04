@@ -4,6 +4,6 @@
 {% import "atoms/icon.html" as atoms %}
 {% macro rating_line(r, href="", compact=false) -%}
 {% if r %}
-{% if href %}<a class="rating-line text-decoration-none" href="{{ href }}">{% else %}<span class="rating-line">{% endif %}{{ atoms::icon(name="fa-star", class="text-warning") }} <strong>{{ r.average }}</strong> <span class="text-muted">{% if compact %}({{ r.count }}){% else %}· {{ t(key="reviews.count", count=r.count) }}{% endif %}</span>{% if href %}</a>{% else %}</span>{% endif %}
+{% if href %}<a class="rating-line tap-link text-decoration-none" href="{{ href }}">{% else %}<span class="rating-line">{% endif %}{{ atoms::icon(name="fa-star", class="text-warning") }} <strong>{{ r.average }}</strong> <span class="text-muted"{% if compact %} title="{{ t(key="reviews.count", count=r.count) }}"{% endif %}>{% if compact %}({{ r.count }}){% else %}· {{ t(key="reviews.count", count=r.count) }}{% endif %}</span>{% if href %}</a>{% else %}</span>{% endif %}
 {% endif %}
 {%- endmacro rating_line %}

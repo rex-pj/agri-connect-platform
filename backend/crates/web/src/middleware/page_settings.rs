@@ -36,7 +36,11 @@ fn draws_a_page(path: &str) -> bool {
     !(routes::is_asset_path(path) || path.starts_with(routes::API_PREFIX))
 }
 
-pub async fn scope_request(State(state): State<AppState>, req: Request, next: Next) -> Response {
+pub(crate) async fn scope_request(
+    State(state): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
     if !draws_a_page(req.uri().path()) {
         return next.run(req).await;
     }

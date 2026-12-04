@@ -28,17 +28,17 @@ use crate::{
     app_state::AppState,
     constants::META_DESCRIPTION_MAX_CHARS,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath},
     locale::Locale,
-    pages::cards::{cap_one, capped, Phones},
+    middleware::phones::{cap_one, capped, Phones},
     pages::{
         admin::is_refusal,
         canonical_url,
         forms::FormErrors,
         listing::parse_opt,
         manage::{manage_link, Managed},
-        moved_permanently, parse_id, product as product_page, see_other, service as service_page,
-        summary,
+        moved_permanently, product as product_page, see_other, service as service_page, summary,
     },
     shell::{Link, Shell},
     views::{render_page, render_page_status},
@@ -46,7 +46,7 @@ use crate::{
 
 /// What the visitor typed, echoed back when the form is re-shown.
 #[derive(Debug, Default, Clone, Serialize)]
-pub struct ContactValues {
+pub(crate) struct ContactValues {
     pub requester_name: String,
     pub requester_phone: String,
     pub topic: String,
@@ -58,7 +58,7 @@ pub struct ContactValues {
 /// POST /contact body. Flat, not `#[serde(flatten)]`: flattening makes the
 /// urlencoded deserializer read `business_id` as a string and reject it.
 #[derive(Debug, Deserialize)]
-pub struct ContactForm {
+pub(crate) struct ContactForm {
     pub business_id: i32,
     #[serde(default)]
     pub requester_name: String,
@@ -83,9 +83,9 @@ pub struct ContactForm {
 }
 
 /// `return_to` of the form on a service's own page.
-pub const RETURN_TO_SERVICE: &str = "service";
+pub(crate) const RETURN_TO_SERVICE: &str = "service";
 /// `return_to` of the form on a product's own page.
-pub const RETURN_TO_PRODUCT: &str = "product";
+pub(crate) const RETURN_TO_PRODUCT: &str = "product";
 
 /// The page the form was sent from, when it was not the provider's own.
 enum Origin {
@@ -106,7 +106,7 @@ impl ContactForm {
 }
 
 #[derive(Debug, Default, Serialize)]
-pub struct ContactState {
+pub(crate) struct ContactState {
     pub values: ContactValues,
     /// Localised message per field name.
     pub errors: BTreeMap<&'static str, String>,
@@ -118,7 +118,7 @@ pub struct ContactState {
 
 /// Length caps the form shows as `maxlength`; the use case enforces the same.
 #[derive(Serialize)]
-pub struct ContactLimits {
+pub(crate) struct ContactLimits {
     pub name_max: usize,
     pub topic_max: usize,
     pub note_max: usize,
@@ -135,7 +135,7 @@ pub(super) const LIMITS: ContactLimits = ContactLimits {
 /// POST /reviews body: a farmer's review, from the phone their contact
 /// request came from.
 #[derive(Debug, Deserialize)]
-pub struct ReviewForm {
+pub(crate) struct ReviewForm {
     pub business_id: i32,
     #[serde(default)]
     pub reviewer_name: String,
@@ -150,7 +150,7 @@ pub struct ReviewForm {
 
 /// What the visitor typed in the review form, echoed back when re-shown.
 #[derive(Debug, Default, Serialize)]
-pub struct ReviewValues {
+pub(crate) struct ReviewValues {
     pub reviewer_name: String,
     pub reviewer_phone: String,
     pub rating: String,
@@ -160,14 +160,14 @@ pub struct ReviewValues {
 /// The review form: as typed and its messages after a refusal (the sheet
 /// opens by itself), empty otherwise.
 #[derive(Debug, Default, Serialize)]
-pub struct ReviewState {
+pub(crate) struct ReviewState {
     pub values: ReviewValues,
     pub errors: FormErrors,
     pub open: bool,
 }
 
 #[derive(Serialize)]
-pub struct ProviderPage {
+pub(crate) struct ProviderPage {
     pub provider: BusinessDetailDto,
     /// What the provider sells (the first page, newest first).
     pub products: Vec<ProductDto>,
@@ -299,7 +299,7 @@ fn page(locale: &Locale, provider: BusinessDetailDto, a: Around) -> ProviderPage
 }
 
 /// GET /providers/{id}
-pub async fn by_id(
+pub(crate) async fn by_id(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<String>,
 ) -> Result<Response, Error> {
@@ -308,7 +308,7 @@ pub async fn by_id(
 }
 
 /// GET /providers/{id}/{slug}
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     flash: TakeFlash,
@@ -375,7 +375,7 @@ async fn origin_of(state: &AppState, form: &ContactForm) -> Result<Option<Origin
 }
 
 /// POST /contact
-pub async fn submit_contact(
+pub(crate) async fn submit_contact(
     shell: Shell,
     phones: Phones,
     ip: Option<axum::Extension<crate::middleware::client_ip::ClientIp>>,
@@ -484,7 +484,7 @@ pub async fn submit_contact(
 /// visitor lands back on the provider's page with a one-time flash (the
 /// review waits for an admin); refused, the page comes back with the review
 /// sheet open, the values as typed and one message per field.
-pub async fn submit_review(
+pub(crate) async fn submit_review(
     shell: Shell,
     phones: Phones,
     State(state): State<AppState>,
@@ -545,7 +545,7 @@ pub async fn submit_review(
 /// A provider's rating on the pages that name it (a service's, a
 /// product's), and where its reviews are, to read them or write one.
 #[derive(Serialize)]
-pub struct RatingLine {
+pub(crate) struct RatingLine {
     pub rating: Option<application::outputs::RatingDto>,
     pub href: String,
 }

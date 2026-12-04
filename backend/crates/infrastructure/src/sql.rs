@@ -54,7 +54,7 @@ pub enum DbFn {
 
 /// Types a value is cast to.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PgType {
+pub(crate) enum PgType {
     Geography,
     Geometry,
     Float8,
@@ -67,7 +67,7 @@ pub enum PgType {
 /// `job_posts`; `center` (a point) and `boundary` (a multipolygon) of
 /// `provinces` and `wards`.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Geo {
+pub(crate) enum Geo {
     Location,
     Center,
     Boundary,
@@ -77,7 +77,7 @@ pub enum Geo {
 /// (`users` read again for an author's name), or a subquery it selects from
 /// (rows numbered by a window, to keep the first few).
 #[derive(DeriveIden, Clone, Copy)]
-pub enum TableAlias {
+pub(crate) enum TableAlias {
     Author,
     Ranked,
 }
@@ -85,7 +85,7 @@ pub enum TableAlias {
 /// The output columns a query names itself; each matches a field of the
 /// `FromQueryResult` row that reads it.
 #[derive(Copy, Clone, Debug, EnumIter, DeriveColumn)]
-pub enum QueryAs {
+pub(crate) enum QueryAs {
     AccountName,
     Area,
     Average,
@@ -139,20 +139,20 @@ pub enum QueryAs {
 
 /// `ST_GeographyFromText(wkt)`, the WKT bound as a parameter
 /// (`SRID=4326;POINT(<lng> <lat>)`).
-pub fn geography_from_text(wkt: &str) -> SimpleExpr {
+pub(crate) fn geography_from_text(wkt: &str) -> SimpleExpr {
     Func::cust(DbFn::StGeographyFromText)
         .arg(Expr::val(wkt.to_owned()))
         .into()
 }
 
 /// `ST_MakePoint(lng, lat)::geography`.
-pub fn make_point<L: Into<SimpleExpr>, A: Into<SimpleExpr>>(lng: L, lat: A) -> SimpleExpr {
+pub(crate) fn make_point<L: Into<SimpleExpr>, A: Into<SimpleExpr>>(lng: L, lat: A) -> SimpleExpr {
     SimpleExpr::from(Func::cust(DbFn::StMakePoint).args([lng.into(), lat.into()]))
         .cast_as(PgType::Geography)
 }
 
 /// `ST_Distance(a, b)` in metres.
-pub fn distance(a: SimpleExpr, b: SimpleExpr) -> SimpleExpr {
+pub(crate) fn distance(a: SimpleExpr, b: SimpleExpr) -> SimpleExpr {
     Func::cust(DbFn::StDistance).args([a, b]).into()
 }
 
@@ -164,19 +164,19 @@ pub fn within(a: SimpleExpr, b: SimpleExpr, radius_m: f64) -> SimpleExpr {
 }
 
 /// `"businesses"."location"`.
-pub fn business_location() -> SimpleExpr {
+pub(crate) fn business_location() -> SimpleExpr {
     Expr::col((business::Entity, Geo::Location)).into()
 }
 
 /// A business's latitude: `ST_Y(location::geometry)`.
-pub fn business_lat() -> SimpleExpr {
+pub(crate) fn business_lat() -> SimpleExpr {
     Func::cust(DbFn::StY)
         .arg(business_location().cast_as(PgType::Geometry))
         .into()
 }
 
 /// A business's longitude: `ST_X(location::geometry)`.
-pub fn business_lng() -> SimpleExpr {
+pub(crate) fn business_lng() -> SimpleExpr {
     Func::cust(DbFn::StX)
         .arg(business_location().cast_as(PgType::Geometry))
         .into()
@@ -189,12 +189,12 @@ pub fn null() -> SimpleExpr {
 }
 
 /// `NULL::float8`: the distance column of a row with no distance.
-pub fn null_float() -> SimpleExpr {
+pub(crate) fn null_float() -> SimpleExpr {
     null().cast_as(PgType::Float8)
 }
 
 /// `NULLIF(TRIM(expr), '')`: a blank text as NULL.
-pub fn blank_as_null(expr: SimpleExpr) -> SimpleExpr {
+pub(crate) fn blank_as_null(expr: SimpleExpr) -> SimpleExpr {
     Func::cust(DbFn::NullIf)
         .args([
             Func::cust(DbFn::Trim).arg(expr).into(),
@@ -205,7 +205,7 @@ pub fn blank_as_null(expr: SimpleExpr) -> SimpleExpr {
 
 /// `users.id = businesses.owner_id AND users.is_active AND users.deleted_at
 /// IS NULL`: the business's managing account, while it is live (left-joined).
-pub fn live_owner_on() -> Condition {
+pub(crate) fn live_owner_on() -> Condition {
     Condition::all()
         .add(
             Expr::col((user::Entity, user::Column::Id))
@@ -218,7 +218,7 @@ pub fn live_owner_on() -> Condition {
 /// A joined service type that serves `sector`: one of that sector, or one
 /// of every sector (no sector set). The one definition of "a service in a
 /// sector".
-pub fn category_in_sector(sector: &str) -> Condition {
+pub(crate) fn category_in_sector(sector: &str) -> Condition {
     Condition::any()
         .add(Expr::col((service_type::Entity, service_type::Column::Sector)).eq(sector))
         .add(Expr::col((service_type::Entity, service_type::Column::Sector)).is_null())
@@ -228,7 +228,7 @@ pub fn category_in_sector(sector: &str) -> Condition {
 /// or for none and of a type of that sector or of every sector. The one
 /// definition of "a supply in a sector": cá tra feed is aquatic even when
 /// filed under a feed type that serves every sector.
-pub fn supply_in_sector(sector: &str) -> Condition {
+pub(crate) fn supply_in_sector(sector: &str) -> Condition {
     let of_sector = Query::select()
         .column(commodity::Column::Id)
         .from(commodity::Entity)
@@ -255,7 +255,7 @@ pub fn supply_in_sector(sector: &str) -> Condition {
 /// The sector of a supply (its type and its commodity joined), as
 /// `supply_in_sector` decides it: its commodity's, else its type's, else
 /// none (every sector).
-pub fn supply_sector() -> SimpleExpr {
+pub(crate) fn supply_sector() -> SimpleExpr {
     Func::coalesce([
         Expr::col((commodity::Entity, commodity::Column::Sector)).into(),
         Expr::col((supply_type::Entity, supply_type::Column::Sector)).into(),
@@ -269,7 +269,7 @@ pub fn supply_sector() -> SimpleExpr {
 /// written to, or a sign-up with a stranger's address would make us do so.
 /// A business without an account (listed by an admin): its own address,
 /// unless blank.
-pub fn notice_email() -> SimpleExpr {
+pub(crate) fn notice_email() -> SimpleExpr {
     Expr::case(
         Expr::col((business::Entity, business::Column::OwnerId)).is_null(),
         blank_as_null(Expr::col((business::Entity, business::Column::Email)).into()),
@@ -284,7 +284,7 @@ pub fn notice_email() -> SimpleExpr {
 /// `SELECT id FROM businesses WHERE owner_id = owner_user AND deleted_at IS
 /// NULL`: the live business an account manages, for an `in_subquery` that
 /// keeps the ownership check and the read or write in one statement.
-pub fn businesses_of(owner_user: i32) -> SelectStatement {
+pub(crate) fn businesses_of(owner_user: i32) -> SelectStatement {
     Query::select()
         .column((business::Entity, business::Column::Id))
         .from(business::Entity)
@@ -295,7 +295,7 @@ pub fn businesses_of(owner_user: i32) -> SelectStatement {
 
 /// `SELECT pg_advisory_xact_lock(key)`: serialises callers on `key` until
 /// the transaction ends.
-pub fn advisory_xact_lock(key: i64) -> SelectStatement {
+pub(crate) fn advisory_xact_lock(key: i64) -> SelectStatement {
     Query::select()
         .expr(Func::cust(DbFn::AdvisoryXactLock).arg(key))
         .to_owned()
@@ -304,7 +304,7 @@ pub fn advisory_xact_lock(key: i64) -> SelectStatement {
 /// `COALESCE(t.full_name, t.email)` of the users row `t` (a table or an
 /// alias): what pages call an account, `domain::models::user::display_name`
 /// in SQL.
-pub fn account_name<T: IntoIden + Clone + 'static>(table: T) -> SimpleExpr {
+pub(crate) fn account_name<T: IntoIden + Clone + 'static>(table: T) -> SimpleExpr {
     Func::coalesce([
         Expr::col((table.clone(), user::Column::FullName)).into(),
         Expr::col((table, user::Column::Email)).into(),
@@ -315,7 +315,7 @@ pub fn account_name<T: IntoIden + Clone + 'static>(table: T) -> SimpleExpr {
 /// `(SELECT COALESCE(author.full_name, author.email) FROM users author WHERE
 /// author.id = user_id)`: who is behind an audit column (`created_by`,
 /// `updated_by`).
-pub fn account_name_of<C: IntoColumnRef>(user_id: C) -> SimpleExpr {
+pub(crate) fn account_name_of<C: IntoColumnRef>(user_id: C) -> SimpleExpr {
     SimpleExpr::SubQuery(
         None,
         Box::new(SubQueryStatement::SelectStatement(
@@ -333,13 +333,8 @@ pub fn scalar(query: SelectStatement) -> SimpleExpr {
     SimpleExpr::SubQuery(None, Box::new(SubQueryStatement::SelectStatement(query)))
 }
 
-/// `EXISTS (SELECT …)`.
-pub fn exists(query: SelectStatement) -> SimpleExpr {
-    Expr::exists(query)
-}
-
 /// An alias as an expression, for ORDER BY an output column.
-pub fn output<I: IntoIden>(alias: I) -> SimpleExpr {
+pub(crate) fn output<I: IntoIden>(alias: I) -> SimpleExpr {
     Expr::col(alias.into_iden()).into()
 }
 

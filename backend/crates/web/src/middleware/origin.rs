@@ -22,7 +22,7 @@ use domain::{Error, ErrorCode};
 use crate::cookies::request_cookie;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum OriginDecision {
+pub(crate) enum OriginDecision {
     Allow,
     Refuse,
 }
@@ -30,7 +30,7 @@ pub enum OriginDecision {
 /// The origins whose writes are accepted: exact origins
 /// (`scheme://host[:port]`, no trailing slash).
 #[derive(Debug, Clone, Default)]
-pub struct Origins {
+pub(crate) struct Origins {
     /// Our own site: any request.
     pub own: Vec<String>,
     /// Other sites that may call the API: only without a session cookie.
@@ -41,7 +41,7 @@ pub struct Origins {
 
 /// Pure so the rule is testable without a router. `has_session`: the request
 /// carries one of our session cookies.
-pub fn decide(
+pub(crate) fn decide(
     method: &Method,
     origin: Option<&str>,
     origins: &Origins,
@@ -59,7 +59,7 @@ pub fn decide(
 }
 
 /// `scheme://host[:port]` from a configured URL such as APP_URL.
-pub fn origin_of(url: &str) -> Option<String> {
+pub(crate) fn origin_of(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
     let authority = rest
         .split(['/', '?', '#'])
@@ -72,7 +72,11 @@ pub fn origin_of(url: &str) -> Option<String> {
     ))
 }
 
-pub async fn enforce(origins: std::sync::Arc<Origins>, req: Request, next: Next) -> Response {
+pub(crate) async fn enforce(
+    origins: std::sync::Arc<Origins>,
+    req: Request,
+    next: Next,
+) -> Response {
     let origin = req
         .headers()
         .get(header::ORIGIN)

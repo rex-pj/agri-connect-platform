@@ -5,7 +5,7 @@ use domain::Result;
 use crate::constants::{ADMIN_MAX_PAGE, ADMIN_PAGE_SIZE, MAX_PAGE, PAGE_SIZE, PUBLIC_MAX_PAGE};
 
 /// Clamps `page` to `[1, MAX_PAGE]` and returns `(page, offset)`.
-pub fn paginate(page: i64, page_size: i64) -> (i64, i64) {
+pub(crate) fn paginate(page: i64, page_size: i64) -> (i64, i64) {
     let page = page.clamp(1, MAX_PAGE);
     let offset = (page - 1) * page_size;
     (page, offset)
@@ -18,20 +18,20 @@ pub fn total_pages(total: i64, page_size: i64) -> i64 {
 
 /// A page of a public list: `page` clamped to `[1, PUBLIC_MAX_PAGE]`, with
 /// its offset.
-pub fn paginate_public(page: i64) -> (i64, i64) {
+pub(crate) fn paginate_public(page: i64) -> (i64, i64) {
     paginate(page.min(PUBLIC_MAX_PAGE), PAGE_SIZE)
 }
 
 /// The pages a public list of `total` rows offers: never past
 /// `PUBLIC_MAX_PAGE`, so no link leads where `paginate_public` will not go.
-pub fn public_total_pages(total: i64) -> i64 {
+pub(crate) fn public_total_pages(total: i64) -> i64 {
     total_pages(total, PAGE_SIZE).min(PUBLIC_MAX_PAGE)
 }
 
 /// The total of a list when the page just read tells it: a page that is not
 /// full is the last one, and an empty first page is an empty list. `None`:
 /// the page is full (or past the end), and the rows must be counted.
-pub fn total_from_page(offset: i64, rows: usize, page_size: i64) -> Option<i64> {
+pub(crate) fn total_from_page(offset: i64, rows: usize, page_size: i64) -> Option<i64> {
     let rows = i64::try_from(rows).ok()?;
     match rows {
         0 if offset == 0 => Some(0),
@@ -44,7 +44,7 @@ pub fn total_from_page(offset: i64, rows: usize, page_size: i64) -> Option<i64> 
 /// The total of a list whose page at `offset` has `rows` rows: what the page
 /// tells (`total_from_page`), else what `count` counts. Every paged list
 /// reads its page first and asks this, so most pages cost one query.
-pub async fn total_or_count<Fut>(
+pub(crate) async fn total_or_count<Fut>(
     offset: i64,
     rows: usize,
     page_size: i64,
@@ -61,13 +61,13 @@ where
 
 /// A page of an admin list: `page` clamped to `[1, ADMIN_MAX_PAGE]`, with
 /// its offset.
-pub fn paginate_admin(page: i64) -> (i64, i64) {
+pub(crate) fn paginate_admin(page: i64) -> (i64, i64) {
     paginate(page.min(ADMIN_MAX_PAGE), ADMIN_PAGE_SIZE)
 }
 
 /// One page of a short list read whole and already narrowed (a search over a
 /// catalogue): `rows` are all the matches in their order.
-pub fn admin_page_of<T: serde::Serialize>(
+pub(crate) fn admin_page_of<T: serde::Serialize>(
     rows: Vec<T>,
     page: i64,
 ) -> crate::outputs::AdminPagedResponse<T> {
@@ -83,7 +83,7 @@ pub fn admin_page_of<T: serde::Serialize>(
 
 /// The pages an admin list of `total` rows offers: never past
 /// `ADMIN_MAX_PAGE`.
-pub fn admin_total_pages(total: i64) -> i64 {
+pub(crate) fn admin_total_pages(total: i64) -> i64 {
     total_pages(total, ADMIN_PAGE_SIZE).min(ADMIN_MAX_PAGE)
 }
 

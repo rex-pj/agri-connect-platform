@@ -72,7 +72,7 @@ fn way_back(locale: &Locale, area: Area, actor: Option<&Actor>, path: &str) -> L
 
 /// Paths that are never pages: the API, assets, probes and uploaded files.
 /// Their errors stay JSON (or a bare status) whatever the client accepts.
-pub fn is_machine_path(path: &str) -> bool {
+pub(crate) fn is_machine_path(path: &str) -> bool {
     path.starts_with(crate::routes::API_PREFIX) || crate::routes::is_asset_path(path)
 }
 

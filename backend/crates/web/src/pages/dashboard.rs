@@ -32,25 +32,21 @@ use crate::{
     app_state::AppState,
     constants::IMAGE_FIELD,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiMultipart, ApiPath},
     middleware::auth::Viewer,
     pages::{
         admin::is_refusal,
         canonical_url,
         forms::FormErrors,
-        parse_id,
         product_form::{product_categories, product_commodities, ProductForm},
         profile_form::ProfileForm,
         see_other,
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page_status,
 };
-
-pub(super) fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("dashboard links: {e}")))
-}
 
 pub(super) fn to_dashboard(flash: Flash) -> Result<Response, Error> {
     let mut response = see_other(&url("provider_dashboard", &[])?)?;
@@ -61,7 +57,7 @@ pub(super) fn to_dashboard(flash: Flash) -> Result<Response, Error> {
 // ── Dashboard and profile ───────────────────────────────────────────────────
 
 #[derive(Serialize)]
-pub struct ProductRow {
+pub(crate) struct ProductRow {
     pub product: ProviderProductDto,
     pub edit_href: String,
     /// The page farmers see; `None` while an admin hides it (it would 404).
@@ -69,7 +65,7 @@ pub struct ProductRow {
 }
 
 #[derive(Serialize)]
-pub struct ServiceRow {
+pub(crate) struct ServiceRow {
     pub service: ProviderServiceDto,
     /// `None` when the actor may neither edit nor delete it.
     pub edit_href: Option<String>,
@@ -79,7 +75,7 @@ pub struct ServiceRow {
 
 /// The services section: the rows, and whether another may be added.
 #[derive(Serialize)]
-pub struct ServicesSection {
+pub(crate) struct ServicesSection {
     pub rows: Vec<ServiceRow>,
     pub new_href: String,
     /// Allowed, and the business is under the cap.
@@ -90,14 +86,14 @@ pub struct ServicesSection {
 }
 
 #[derive(Serialize)]
-pub struct JobsLink {
+pub(crate) struct JobsLink {
     pub href: String,
     /// Open posts near the business in its categories.
     pub open: i64,
 }
 
 #[derive(Serialize)]
-pub struct ReviewsLink {
+pub(crate) struct ReviewsLink {
     pub href: String,
     pub total: i64,
     /// Waiting for an admin to show them.
@@ -105,7 +101,7 @@ pub struct ReviewsLink {
 }
 
 #[derive(Serialize)]
-pub struct InboxLink {
+pub(crate) struct InboxLink {
     pub href: String,
     pub total: i64,
     /// Not called back yet.
@@ -113,7 +109,7 @@ pub struct InboxLink {
 }
 
 #[derive(Serialize)]
-pub struct DashboardPage {
+pub(crate) struct DashboardPage {
     /// `None` when the account manages no business yet.
     pub profile: Option<ProviderProfileDto>,
     pub public_href: Option<String>,
@@ -286,7 +282,7 @@ async fn dashboard_page(
 }
 
 /// GET /provider/dashboard
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     Viewer(viewer): Viewer,
     flash: TakeFlash,
@@ -330,7 +326,7 @@ pub async fn update_profile(
 // ── Product forms ───────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
-pub struct ProductPage {
+pub(crate) struct ProductPage {
     /// `None` on the create page.
     pub product: Option<ProviderProductDto>,
     pub categories: Vec<CategoryDto>,
@@ -480,7 +476,7 @@ pub async fn create_product(
 }
 
 /// GET /provider/supplies/{id}/edit
-pub async fn edit_product(
+pub(crate) async fn edit_product(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,

@@ -39,17 +39,17 @@ use crate::{
         language::remember,
         listing::{parse_opt, with_query},
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::{format_number, format_vnd, render_page},
 };
 
 /// The area of the price board this browser chose last.
-pub const PRICE_AREA_COOKIE: &str = "price_area";
+pub(crate) const PRICE_AREA_COOKIE: &str = "price_area";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct PricesQuery {
+pub(crate) struct PricesQuery {
     /// A location preset id, or empty for every area; absent: the area
     /// remembered.
     pub area: Option<String>,
@@ -60,7 +60,7 @@ pub struct PricesQuery {
 /// One chip over the board: a commodity with a price (or every one, first),
 /// a link that narrows the board to it.
 #[derive(Debug, Serialize)]
-pub struct CommodityChip {
+pub(crate) struct CommodityChip {
     pub name: String,
     pub icon: Option<String>,
     pub href: String,
@@ -69,7 +69,7 @@ pub struct CommodityChip {
 
 /// The area this browser chose on the price board, when it is a number
 /// (whether it still has prices is the board's to say).
-pub fn remembered_area(headers: &HeaderMap) -> Option<i32> {
+pub(crate) fn remembered_area(headers: &HeaderMap) -> Option<i32> {
     request_cookie(headers, PRICE_AREA_COOKIE).and_then(parse_opt::<i32>)
 }
 
@@ -78,7 +78,7 @@ pub fn remembered_area(headers: &HeaderMap) -> Option<i32> {
 /// it is (said "today", "yesterday", "n days ago") and whether it is old
 /// enough to be drawn faded (`PRICE_STALE_DAYS`).
 #[derive(Debug, Serialize)]
-pub struct PriceLine {
+pub(crate) struct PriceLine {
     pub quote: PriceQuoteDto,
     pub direction: &'static str,
     pub change_abs: i64,
@@ -97,7 +97,7 @@ pub struct PriceLine {
 /// in the spacing, not hidden), y from the lowest to the highest middle; the
 /// last point marked; and the line in words for a screen reader.
 #[derive(Debug, Serialize)]
-pub struct Sparkline {
+pub(crate) struct Sparkline {
     pub view_box: String,
     pub points: String,
     pub last_x: String,
@@ -186,7 +186,7 @@ impl PriceLine {
 type Trends = HashMap<(i32, i32), PriceTrendDto>;
 
 #[derive(Debug, Serialize)]
-pub struct CropCard {
+pub(crate) struct CropCard {
     pub name: String,
     pub unit: String,
     pub lines: Vec<PriceLine>,
@@ -223,7 +223,7 @@ fn share_text(state: &AppState, crop: &CropBoardDto, lines: &[PriceLine]) -> Str
 /// A commodity: its title, its icon, its items with a price, and the way to
 /// the supplies for it.
 #[derive(Debug, Serialize)]
-pub struct PriceSection {
+pub(crate) struct PriceSection {
     pub title: String,
     pub icon: String,
     pub crops: Vec<CropCard>,
@@ -232,7 +232,7 @@ pub struct PriceSection {
 }
 
 #[derive(Debug, Serialize)]
-pub struct PricesPage {
+pub(crate) struct PricesPage {
     pub sections: Vec<PriceSection>,
     /// The commodities with a price, every one first; none with fewer
     /// than two to choose from.
@@ -255,10 +255,6 @@ pub struct PricesPage {
     /// forgotten rather than opened again.
     pub every_area_href: String,
     pub back_href: String,
-}
-
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("price links: {e}")))
 }
 
 /// The produce of `group` as cards; `None` when there is none. `supplies`:
@@ -319,7 +315,7 @@ fn section(
         crops: cards,
         supplies_href: match supplies {
             true => Some(with_query(
-                &url("products")?,
+                &url("products", &[])?,
                 &[("commodity", &group.id.to_string())],
             )),
             false => None,
@@ -330,9 +326,9 @@ fn section(
 /// The board's address narrowed to `commodity` (the area is the one
 /// remembered, so it needs no parameter): what the chips and a supply for
 /// that commodity link to.
-pub fn commodity_href(commodity: i32) -> Result<String, Error> {
+pub(crate) fn commodity_href(commodity: i32) -> Result<String, Error> {
     Ok(with_query(
-        &url("prices")?,
+        &url("prices", &[])?,
         &[("commodity", &commodity.to_string())],
     ))
 }
@@ -350,7 +346,7 @@ fn commodity_chips(
     let every = CommodityChip {
         name: state.locale().text("filters.all"),
         icon: None,
-        href: url("prices")?,
+        href: url("prices", &[])?,
         current: chosen.is_none(),
     };
     std::iter::once(Ok(every))
@@ -366,7 +362,7 @@ fn commodity_chips(
 }
 
 /// GET /prices
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     headers: HeaderMap,
     State(state): State<AppState>,
@@ -379,7 +375,7 @@ pub async fn show(
     };
     let prices = &state.usecases.price;
     // A commodity chosen is shown whatever the sector, as a category chosen
-    // on the lists is (`listing::list_sector`).
+    // on the lists is (`inputs::list_sector`).
     let requested = parse_opt::<i32>(&q.commodity);
     let sector = match requested {
         Some(_) => None,
@@ -447,9 +443,9 @@ pub async fn show(
         sector_name,
         area_search: board.areas.len() >= PRICE_AREA_SEARCH_MIN,
         areas: board.areas,
-        action: url("prices")?,
-        every_area_href: format!("{}?area=", url("prices")?),
-        back_href: url("home")?,
+        action: url("prices", &[])?,
+        every_area_href: format!("{}?area=", url("prices", &[])?),
+        back_href: url("home", &[])?,
     };
     let mut response = render_page(&state, &shell, "pages/prices.html", &page)?;
     // Only a choice made now changes what is remembered: kept when it names

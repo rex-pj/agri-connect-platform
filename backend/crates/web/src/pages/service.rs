@@ -16,12 +16,13 @@ use crate::{
     app_state::AppState,
     constants::META_DESCRIPTION_MAX_CHARS,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::ApiPath,
-    pages::cards::{cap_one, Phones},
+    middleware::phones::{cap_one, Phones},
     pages::{
         canonical_url,
         manage::{manage_link, Managed},
-        moved_permanently, parse_id,
+        moved_permanently,
         provider::{
             area_of, rating_line, ContactLimits, ContactState, RatingLine, Visit, LIMITS,
             RETURN_TO_SERVICE,
@@ -36,7 +37,7 @@ use crate::{
 /// A link to one of a provider's services (on a service's page: its siblings;
 /// on a product's page: what the seller also does).
 #[derive(Serialize)]
-pub struct OtherService {
+pub(crate) struct OtherService {
     pub name: String,
     pub price_note: Option<String>,
     pub category_icon: Option<String>,
@@ -44,7 +45,7 @@ pub struct OtherService {
 }
 
 #[derive(Serialize)]
-pub struct ServicePage {
+pub(crate) struct ServicePage {
     /// The provider's rating and the way to its reviews.
     pub rating: RatingLine,
     pub service: PublicServiceDto,
@@ -121,8 +122,7 @@ pub(super) async fn render(
                 ("id", &service.category_id.to_string()),
                 ("slug", &service.category_slug),
             ],
-        )
-        .map_err(|e| Error::internal(format!("service page links: {e}")))?,
+        )?,
         others,
         meta_description: service
             .description
@@ -149,7 +149,7 @@ pub(super) async fn render(
 }
 
 /// GET /services/{id}
-pub async fn by_id(
+pub(crate) async fn by_id(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<String>,
 ) -> Result<Response, Error> {
@@ -158,7 +158,7 @@ pub async fn by_id(
 }
 
 /// GET /services/{id}/{slug}
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     flash: TakeFlash,

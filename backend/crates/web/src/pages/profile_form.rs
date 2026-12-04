@@ -18,7 +18,7 @@ use crate::pages::forms::{typed_point, TypedPoint};
 /// the business at its centre.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct ProfileForm {
+pub(crate) struct ProfileForm {
     pub name: String,
     pub phone: String,
     pub address: String,
@@ -41,7 +41,7 @@ fn ward(code: Option<&str>) -> String {
 
 impl ProfileForm {
     /// The owner's stored profile (dashboard).
-    pub fn from_dto(p: &ProviderProfileDto) -> Self {
+    pub(crate) fn from_dto(p: &ProviderProfileDto) -> Self {
         Self {
             name: p.name.clone(),
             phone: p.phone.clone(),
@@ -53,7 +53,7 @@ impl ProfileForm {
     }
 
     /// The same profile as the admin's provider page loads it.
-    pub fn from_admin(p: &AdminProviderDetailDto) -> Self {
+    pub(crate) fn from_admin(p: &AdminProviderDetailDto) -> Self {
         Self {
             name: p.name.clone(),
             phone: p.phone.clone(),

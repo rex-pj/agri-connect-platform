@@ -22,11 +22,11 @@ use crate::{
 };
 
 /// The text of a province area: `p` and its code.
-pub const PROVINCE_PREFIX: &str = "p";
+pub(crate) const PROVINCE_PREFIX: &str = "p";
 /// The text of a ward area: `w` and its code.
 pub const WARD_PREFIX: &str = "w";
 /// The text of "no area".
-pub const UNPLACED_AREA: &str = "none";
+pub(crate) const UNPLACED_AREA: &str = "none";
 /// `slug::sort_key` of a name.
 type SortKey = (Vec<u32>, Vec<u8>);
 
@@ -43,7 +43,7 @@ pub fn preset_label(province_name: &str, ward_name: &str) -> String {
 /// A ward's name as an address ends: "Xã Bình Phú, Đồng Tháp" (its full
 /// name, then its province), the full name alone when the province is not
 /// known.
-pub fn ward_label(ward: &Ward, province: Option<&Province>) -> String {
+pub(crate) fn ward_label(ward: &Ward, province: Option<&Province>) -> String {
     match province {
         Some(p) => format!("{}, {}", ward.full_name, p.name),
         None => ward.full_name.clone(),
@@ -86,7 +86,7 @@ impl AreaKey {
     }
 
     /// The area of a contract.
-    pub fn of_contract(area: &ContractArea) -> Self {
+    pub(crate) fn of_contract(area: &ContractArea) -> Self {
         area.ward_code.as_ref().map_or_else(
             || Self::Province(area.province_code.clone()),
             |w| Self::Ward(w.clone()),
@@ -143,7 +143,7 @@ impl AdminUnits {
     }
 
     /// A province's wards, by name.
-    pub fn wards_of(&self, province_code: &str) -> impl Iterator<Item = &Ward> {
+    pub(crate) fn wards_of(&self, province_code: &str) -> impl Iterator<Item = &Ward> {
         self.wards_by_province
             .get(province_code)
             .into_iter()
@@ -165,7 +165,7 @@ impl AdminUnits {
 
     /// The areas a lead in this ward counts under: the ward and its
     /// province; no ward is "no area".
-    pub fn keys_of(&self, ward_code: Option<&str>) -> Vec<AreaKey> {
+    pub(crate) fn keys_of(&self, ward_code: Option<&str>) -> Vec<AreaKey> {
         match ward_code {
             None => vec![AreaKey::Unplaced],
             Some(w) => {
@@ -202,7 +202,7 @@ impl AdminUnits {
 
     /// The contract area an area names, if it is an active province or an
     /// active ward of an active province.
-    pub fn contract_area(&self, area: &AreaKey) -> Option<ContractArea> {
+    pub(crate) fn contract_area(&self, area: &AreaKey) -> Option<ContractArea> {
         let active_province = |code: &str| self.provinces.get(code).is_some_and(|p| p.is_active);
         match area {
             AreaKey::Province(code) if active_province(code) => Some(ContractArea {

@@ -19,7 +19,7 @@ use sea_orm_migration::{
 // ── Tables ──────────────────────────────────────────────────────────────────
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Roles {
+pub(crate) enum Roles {
     Table,
     Id,
     Code,
@@ -31,7 +31,7 @@ pub enum Roles {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Users {
+pub(crate) enum Users {
     Table,
     Id,
     Username,
@@ -54,7 +54,7 @@ pub enum Users {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum EmailVerificationTokens {
+pub(crate) enum EmailVerificationTokens {
     Table,
     Id,
     UserId,
@@ -66,7 +66,7 @@ pub enum EmailVerificationTokens {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PasswordResetTokens {
+pub(crate) enum PasswordResetTokens {
     Table,
     Id,
     UserId,
@@ -77,7 +77,7 @@ pub enum PasswordResetTokens {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Permissions {
+pub(crate) enum Permissions {
     Table,
     Id,
     Code,
@@ -89,7 +89,7 @@ pub enum Permissions {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum RolePermissions {
+pub(crate) enum RolePermissions {
     Table,
     RoleId,
     PermissionId,
@@ -98,14 +98,14 @@ pub enum RolePermissions {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum CatalogueState {
+pub(crate) enum CatalogueState {
     Table,
     Key,
     AppliedOn,
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Provinces {
+pub(crate) enum Provinces {
     Table,
     Code,
     Name,
@@ -116,7 +116,7 @@ pub enum Provinces {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Wards {
+pub(crate) enum Wards {
     Table,
     Code,
     ProvinceCode,
@@ -138,14 +138,14 @@ pub enum Sectors {
 /// A kind of alert (disease, salt water, weather), as the admin keeps them;
 /// `alerts.kind` names it by its `code` (columns: `CodedLists`).
 #[derive(DeriveIden, Clone, Copy)]
-pub enum AlertKinds {
+pub(crate) enum AlertKinds {
     Table,
 }
 
 /// The columns `sectors` and `alert_kinds` share: short lists the admin
 /// keeps, each entry named elsewhere by a code made from its name once.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum CodedLists {
+pub(crate) enum CodedLists {
     Id,
     Code,
     Name,
@@ -182,7 +182,7 @@ pub enum Commodities {
 /// The platform settings an admin moved off their defaults (the registry in
 /// `application::settings`); a key with no row is at its default.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PlatformSettings {
+pub(crate) enum PlatformSettings {
     Table,
     Key,
     Value,
@@ -193,7 +193,7 @@ pub enum PlatformSettings {
 /// The information pages (terms, policies, contact, the legal entity): each
 /// shown, in preview or off, maybe in the footer.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum InfoPages {
+pub(crate) enum InfoPages {
     Table,
     Id,
     Code,
@@ -212,7 +212,7 @@ pub enum InfoPages {
 
 /// The versions of an information page's text, each in force from its day.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum InfoPageRevisions {
+pub(crate) enum InfoPageRevisions {
     Table,
     Id,
     PageId,
@@ -225,7 +225,7 @@ pub enum InfoPageRevisions {
 
 /// An article: a news post or a guide.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Posts {
+pub(crate) enum Posts {
     Table,
     Id,
     Kind,
@@ -248,7 +248,7 @@ pub enum Posts {
 
 /// Which version of an information page an account agreed to.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Consents {
+pub(crate) enum Consents {
     Table,
     Id,
     UserId,
@@ -262,7 +262,7 @@ pub enum Consents {
 /// one id sequence (`Sequences::CatalogueTypeIds`), so a bare id names one
 /// row of either.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum OfferTypes {
+pub(crate) enum OfferTypes {
     Id,
     Name,
     Slug,
@@ -290,7 +290,7 @@ pub enum SupplyTypes {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Businesses {
+pub(crate) enum Businesses {
     Table,
     Id,
     Name,
@@ -351,7 +351,7 @@ pub enum Products {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Inquiries {
+pub(crate) enum Inquiries {
     Table,
     Id,
     BusinessId,
@@ -387,7 +387,7 @@ pub enum Reviews {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Locations {
+pub(crate) enum Locations {
     Table,
     Id,
     Label,
@@ -399,7 +399,7 @@ pub enum Locations {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum AuditLogs {
+pub(crate) enum AuditLogs {
     Table,
     Id,
     AdminId,
@@ -411,7 +411,7 @@ pub enum AuditLogs {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Files {
+pub(crate) enum Files {
     Table,
     Id,
     StorageKey,
@@ -439,7 +439,7 @@ pub enum RefreshTokens {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum CallClicks {
+pub(crate) enum CallClicks {
     Table,
     Id,
     BusinessId,
@@ -450,7 +450,7 @@ pub enum CallClicks {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum SearchEvents {
+pub(crate) enum SearchEvents {
     Table,
     Id,
     Query,
@@ -464,7 +464,7 @@ pub enum SearchEvents {
 
 /// Taps older than the report keeps as rows, counted by week.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum CallClickWeeks {
+pub(crate) enum CallClickWeeks {
     Table,
     Id,
     WeekStartsOn,
@@ -477,7 +477,7 @@ pub enum CallClickWeeks {
 
 /// Searches older than the report keeps as rows, counted by week.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum SearchEventWeeks {
+pub(crate) enum SearchEventWeeks {
     Table,
     Id,
     WeekStartsOn,
@@ -490,7 +490,7 @@ pub enum SearchEventWeeks {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Partners {
+pub(crate) enum Partners {
     Table,
     Id,
     Name,
@@ -508,7 +508,7 @@ pub enum Partners {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PartnerContracts {
+pub(crate) enum PartnerContracts {
     Table,
     Id,
     PartnerId,
@@ -523,21 +523,21 @@ pub enum PartnerContracts {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PartnerContractServiceTypes {
+pub(crate) enum PartnerContractServiceTypes {
     Table,
     ContractId,
     ServiceTypeId,
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PartnerContractSupplyTypes {
+pub(crate) enum PartnerContractSupplyTypes {
     Table,
     ContractId,
     SupplyTypeId,
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum PartnerSponsored {
+pub(crate) enum PartnerSponsored {
     Table,
     ContractId,
     BusinessId,
@@ -546,7 +546,7 @@ pub enum PartnerSponsored {
 /// A farm produce item on the price board ("Lúa ST25", "Heo hơi"): a
 /// variety or grade of one commodity.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Crops {
+pub(crate) enum Crops {
     Table,
     Id,
     CommodityId,
@@ -558,7 +558,7 @@ pub enum Crops {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum CropPrices {
+pub(crate) enum CropPrices {
     Table,
     Id,
     CropId,
@@ -573,7 +573,7 @@ pub enum CropPrices {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum JobPosts {
+pub(crate) enum JobPosts {
     Table,
     Id,
     ServiceTypeId,
@@ -588,7 +588,7 @@ pub enum JobPosts {
 }
 
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Alerts {
+pub(crate) enum Alerts {
     Table,
     Id,
     Kind,
@@ -608,7 +608,7 @@ pub enum Alerts {
 
 /// Sequences created on their own (not a column's SERIAL).
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Sequences {
+pub(crate) enum Sequences {
     /// The one id sequence of `service_types` and `supply_types`.
     CatalogueTypeIds,
 }
@@ -637,7 +637,7 @@ pub enum DbFn {
 
 /// Extensions the schema needs.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum Ext {
+pub(crate) enum Ext {
     Postgis,
     Unaccent,
     PgTrgm,
@@ -645,7 +645,7 @@ pub enum Ext {
 
 /// Index access methods and operator classes the builder has no name for.
 #[derive(DeriveIden, Clone, Copy)]
-pub enum IndexMethod {
+pub(crate) enum IndexMethod {
     /// Block ranges: a few pages for a table written in time order.
     Brin,
     Gist,
@@ -655,7 +655,7 @@ pub enum IndexMethod {
 
 /// A PostGIS point on the WGS84 spheroid: distances in metres (see CLAUDE.md,
 /// "Geo Query Pattern"). Rendered as the column type itself.
-pub struct GeographyPoint;
+pub(crate) struct GeographyPoint;
 
 impl Iden for GeographyPoint {
     fn unquoted(&self, s: &mut dyn std::fmt::Write) {
@@ -666,7 +666,7 @@ impl Iden for GeographyPoint {
 
 /// A PostGIS multipolygon on the WGS84 spheroid: an administrative unit's
 /// boundary, so a point-in-area test agrees with the distances.
-pub struct GeographyMultiPolygon;
+pub(crate) struct GeographyMultiPolygon;
 
 impl Iden for GeographyMultiPolygon {
     fn unquoted(&self, s: &mut dyn std::fmt::Write) {
@@ -683,7 +683,7 @@ pub fn now() -> FunctionCall {
 pub const VN_PHONE_PATTERN: &str = "^0[0-9]{9}$";
 
 /// `column ~ VN_PHONE_PATTERN`.
-pub fn is_vn_phone<C: IntoIden + 'static>(column: C) -> SimpleExpr {
+pub(crate) fn is_vn_phone<C: IntoIden + 'static>(column: C) -> SimpleExpr {
     matches(column, VN_PHONE_PATTERN)
 }
 
@@ -692,7 +692,7 @@ pub fn is_vn_phone<C: IntoIden + 'static>(column: C) -> SimpleExpr {
 pub const SLUG_PATTERN: &str = "^[a-z0-9]+(-[a-z0-9]+)*$";
 
 /// A SHA-256 as `hashing::sha256_hex` writes it: 64 lower-case hex digits.
-pub const SHA256_HEX_PATTERN: &str = "^[0-9a-f]{64}$";
+pub(crate) const SHA256_HEX_PATTERN: &str = "^[0-9a-f]{64}$";
 
 /// `column ~ pattern`.
 pub fn matches<C: IntoIden + 'static>(column: C, pattern: &str) -> SimpleExpr {
@@ -701,18 +701,18 @@ pub fn matches<C: IntoIden + 'static>(column: C, pattern: &str) -> SimpleExpr {
 
 /// `btrim(column) <> ''`: a NOT NULL text that says something. NOT NULL
 /// alone lets an empty name through.
-pub fn not_blank<C: IntoIden + 'static>(column: C) -> SimpleExpr {
+pub(crate) fn not_blank<C: IntoIden + 'static>(column: C) -> SimpleExpr {
     Expr::expr(Func::cust(DbFn::Btrim).arg(Expr::col(column))).ne("")
 }
 
 /// `column = lower(column)`: stored folded, so its UNIQUE ignores case.
-pub fn is_lower<C: IntoIden + Copy + 'static>(column: C) -> SimpleExpr {
+pub(crate) fn is_lower<C: IntoIden + Copy + 'static>(column: C) -> SimpleExpr {
     Expr::col(column).eq(Func::lower(Expr::col(column)))
 }
 
 /// `num_nonnulls(a, b) <= 1`: two optional references of which a row names
 /// at most one.
-pub fn at_most_one<A, B>(a: A, b: B) -> SimpleExpr
+pub(crate) fn at_most_one<A, B>(a: A, b: B) -> SimpleExpr
 where
     A: IntoIden + 'static,
     B: IntoIden + 'static,
@@ -728,7 +728,7 @@ where
 // ── Column shorthands (the baseline's column kinds) ───────────────────────────
 
 /// `id SERIAL PRIMARY KEY`.
-pub fn serial_id<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn serial_id<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c)
         .integer()
         .auto_increment()
@@ -737,7 +737,7 @@ pub fn serial_id<C: IntoIden>(c: C) -> ColumnDef {
 }
 
 /// `id BIGSERIAL PRIMARY KEY`.
-pub fn big_serial_id<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn big_serial_id<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c)
         .big_integer()
         .auto_increment()
@@ -746,7 +746,7 @@ pub fn big_serial_id<C: IntoIden>(c: C) -> ColumnDef {
 }
 
 /// `TIMESTAMPTZ NOT NULL DEFAULT now()`.
-pub fn stamped<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn stamped<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c)
         .timestamp_with_time_zone()
         .not_null()
@@ -755,17 +755,17 @@ pub fn stamped<C: IntoIden>(c: C) -> ColumnDef {
 }
 
 /// `TIMESTAMPTZ` (nullable).
-pub fn timestamp_null<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn timestamp_null<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c).timestamp_with_time_zone().to_owned()
 }
 
 /// `VARCHAR(len) NOT NULL`.
-pub fn varchar<C: IntoIden>(c: C, len: u32) -> ColumnDef {
+pub(crate) fn varchar<C: IntoIden>(c: C, len: u32) -> ColumnDef {
     ColumnDef::new(c).string_len(len).not_null().to_owned()
 }
 
 /// `VARCHAR(len)` (nullable).
-pub fn varchar_null<C: IntoIden>(c: C, len: u32) -> ColumnDef {
+pub(crate) fn varchar_null<C: IntoIden>(c: C, len: u32) -> ColumnDef {
     ColumnDef::new(c).string_len(len).to_owned()
 }
 
@@ -779,17 +779,17 @@ pub fn flag<C: IntoIden>(c: C, value: bool) -> ColumnDef {
 }
 
 /// `INT` (nullable).
-pub fn int_null<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn int_null<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c).integer().to_owned()
 }
 
 /// `INT NOT NULL`.
-pub fn int<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn int<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c).integer().not_null().to_owned()
 }
 
 /// `TEXT` (nullable).
-pub fn text_null<C: IntoIden>(c: C) -> ColumnDef {
+pub(crate) fn text_null<C: IntoIden>(c: C) -> ColumnDef {
     ColumnDef::new(c).text().to_owned()
 }
 
@@ -816,7 +816,7 @@ where
 }
 
 /// `FOREIGN KEY (from) REFERENCES to (id)` with Postgres' default action.
-pub fn references_plain<T, C, R, I>(
+pub(crate) fn references_plain<T, C, R, I>(
     table: T,
     column: C,
     to: R,
@@ -836,7 +836,7 @@ where
 
 /// The `created_by` / `updated_by` audit columns: a user, kept NULL when the
 /// user is deleted.
-pub fn by_user<T, C>(table: T, column: C) -> ForeignKeyCreateStatement
+pub(crate) fn by_user<T, C>(table: T, column: C) -> ForeignKeyCreateStatement
 where
     T: IntoIden + 'static,
     C: IntoIden + 'static,
@@ -865,7 +865,7 @@ fn expr_sql(expr: &SimpleExpr) -> String {
 
 /// `ALTER TABLE table ADD CONSTRAINT name CHECK (expr)`: a named check (sea-query
 /// 0.32 only writes unnamed ones, which Postgres would call `<table>_<col>_check`).
-pub fn add_check(table: &dyn Iden, name: &str, check: SimpleExpr) -> String {
+pub(crate) fn add_check(table: &dyn Iden, name: &str, check: SimpleExpr) -> String {
     format!(
         "ALTER TABLE {} ADD CONSTRAINT {} CHECK ({})",
         quoted(table),
@@ -875,7 +875,7 @@ pub fn add_check(table: &dyn Iden, name: &str, check: SimpleExpr) -> String {
 }
 
 /// `ALTER TABLE table DROP CONSTRAINT IF EXISTS name`: undoes `add_check`.
-pub fn drop_constraint(table: &dyn Iden, name: &str) -> String {
+pub(crate) fn drop_constraint(table: &dyn Iden, name: &str) -> String {
     format!(
         "ALTER TABLE {} DROP CONSTRAINT IF EXISTS {}",
         quoted(table),
@@ -886,7 +886,7 @@ pub fn drop_constraint(table: &dyn Iden, name: &str) -> String {
 /// `ALTER TABLE table ADD CONSTRAINT name UNIQUE (columns)`: a named unique
 /// constraint (ON CONFLICT and error mapping rely on a constraint, not a bare
 /// unique index).
-pub fn add_unique(table: &dyn Iden, name: &str, columns: &[&dyn Iden]) -> String {
+pub(crate) fn add_unique(table: &dyn Iden, name: &str, columns: &[&dyn Iden]) -> String {
     let columns: Vec<String> = columns.iter().map(|c| quoted(*c)).collect();
     format!(
         "ALTER TABLE {} ADD CONSTRAINT {} UNIQUE ({})",
@@ -902,7 +902,7 @@ pub fn add_unique(table: &dyn Iden, name: &str, columns: &[&dyn Iden]) -> String
 /// is one of the inquiry's own business). `clear`: the columns set to NULL
 /// when that row is deleted (`ON DELETE SET NULL (clear)`, which the builder
 /// cannot write); none: the delete is refused.
-pub fn add_reference(
+pub(crate) fn add_reference(
     table: &dyn Iden,
     name: &str,
     columns: &[&dyn Iden],
@@ -932,7 +932,7 @@ pub fn add_reference(
 
 /// `CREATE INDEX name ON table USING method ((expr) opclass)`: an expression
 /// index with an operator class, which the index builder cannot attach.
-pub fn create_opclass_index(
+pub(crate) fn create_opclass_index(
     name: &str,
     table: &dyn Iden,
     method: IndexMethod,
@@ -950,7 +950,7 @@ pub fn create_opclass_index(
 }
 
 /// The `updated_on` trigger of `table`: `trg_<table>_updated_on`.
-pub fn create_updated_on_trigger(table: &dyn Iden) -> String {
+pub(crate) fn create_updated_on_trigger(table: &dyn Iden) -> String {
     format!(
         "CREATE TRIGGER {} BEFORE UPDATE ON {} FOR EACH ROW EXECUTE FUNCTION {}()",
         quoted(&Alias::new(format!("trg_{}_updated_on", table.to_string()))),
@@ -961,7 +961,7 @@ pub fn create_updated_on_trigger(table: &dyn Iden) -> String {
 
 /// The trigger of `table` that keeps its ids and slugs apart from `other`'s:
 /// `trg_<table>_distinct`.
-pub fn create_distinct_trigger(table: &dyn Iden, other: &dyn Iden) -> String {
+pub(crate) fn create_distinct_trigger(table: &dyn Iden, other: &dyn Iden) -> String {
     format!(
         "CREATE TRIGGER {} BEFORE INSERT OR UPDATE OF {}, {} ON {} FOR EACH ROW EXECUTE FUNCTION {}('{}')",
         quoted(&Alias::new(format!("trg_{}_distinct", table.to_string()))),
@@ -975,7 +975,7 @@ pub fn create_distinct_trigger(table: &dyn Iden, other: &dyn Iden) -> String {
 
 /// A function definition: its body is code in the function's own language,
 /// the one thing here that stays text.
-pub struct FunctionDef {
+pub(crate) struct FunctionDef {
     pub name: DbFn,
     pub args: &'static str,
     pub returns: &'static str,
@@ -985,7 +985,7 @@ pub struct FunctionDef {
 }
 
 impl FunctionDef {
-    pub fn create_or_replace(&self) -> String {
+    pub(crate) fn create_or_replace(&self) -> String {
         format!(
             "CREATE OR REPLACE FUNCTION {}({}) RETURNS {} LANGUAGE {} {} AS $${}$$",
             self.name.to_string(),
@@ -999,7 +999,7 @@ impl FunctionDef {
 }
 
 /// Sets `updated_on` on every UPDATE of a table carrying the trigger.
-pub const SET_UPDATED_ON: FunctionDef = FunctionDef {
+pub(crate) const SET_UPDATED_ON: FunctionDef = FunctionDef {
     name: DbFn::FnSetUpdatedOn,
     args: "",
     returns: "TRIGGER",
@@ -1015,7 +1015,7 @@ pub const SET_UPDATED_ON: FunctionDef = FunctionDef {
 /// take turns, so neither misses the other's uncommitted row; types are
 /// written by an admin, a few times a year. Raised as a unique violation:
 /// the application answers it like the tables' own UNIQUE (`slug_taken`).
-pub const OFFER_TYPE_DISTINCT: FunctionDef = FunctionDef {
+pub(crate) const OFFER_TYPE_DISTINCT: FunctionDef = FunctionDef {
     name: DbFn::FnOfferTypeDistinct,
     args: "",
     returns: "TRIGGER",
@@ -1042,7 +1042,7 @@ END;
 /// appear in an index. This wrapper pins the dictionary and is declared
 /// IMMUTABLE; changing unaccent.rules would require a REINDEX of the folded
 /// search indexes.
-pub const F_UNACCENT: FunctionDef = FunctionDef {
+pub(crate) const F_UNACCENT: FunctionDef = FunctionDef {
     name: DbFn::FUnaccent,
     args: "text",
     returns: "text",
@@ -1052,12 +1052,12 @@ pub const F_UNACCENT: FunctionDef = FunctionDef {
 };
 
 /// `CREATE SEQUENCE name AS integer`: an id sequence several tables draw from.
-pub fn create_sequence(name: Sequences) -> String {
+pub(crate) fn create_sequence(name: Sequences) -> String {
     format!("CREATE SEQUENCE {} AS integer", quoted(&name))
 }
 
 /// `INT PRIMARY KEY DEFAULT nextval('sequence')`: an id from a shared sequence.
-pub fn sequence_id<C: IntoIden>(c: C, sequence: Sequences) -> ColumnDef {
+pub(crate) fn sequence_id<C: IntoIden>(c: C, sequence: Sequences) -> ColumnDef {
     ColumnDef::new(c)
         .integer()
         .not_null()
@@ -1067,7 +1067,7 @@ pub fn sequence_id<C: IntoIden>(c: C, sequence: Sequences) -> ColumnDef {
 }
 
 /// `CREATE EXTENSION IF NOT EXISTS ext`.
-pub fn create_extension(ext: Ext) -> String {
+pub(crate) fn create_extension(ext: Ext) -> String {
     Extension::create()
         .name(ext.to_string())
         .if_not_exists()

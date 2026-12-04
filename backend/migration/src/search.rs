@@ -42,22 +42,13 @@ impl FoldIndex {
             IndexMethod::GinTrgmOps,
         )
     }
-
-    /// `DROP INDEX IF EXISTS name`.
-    pub fn drop(&self) -> IndexDropStatement {
-        Index::drop()
-            .name(self.name)
-            .table(self.table.clone())
-            .if_exists()
-            .to_owned()
-    }
 }
 
 /// The folded search indexes the baseline creates: listings (name,
 /// description) and the admin's account search (then username, name,
 /// email). Frozen with the baseline: `ix_users_username_fold` went with its
 /// column (`m20261127_000008_account_email`), see `all_fold_indexes`.
-pub fn search_indexes() -> Vec<FoldIndex> {
+pub(crate) fn search_indexes() -> Vec<FoldIndex> {
     vec![
         FoldIndex::new(
             "ix_businesses_name_fold",

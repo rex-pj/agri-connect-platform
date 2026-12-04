@@ -15,7 +15,7 @@ use crate::{
     middleware::auth::MaybeActor,
 };
 
-pub struct MediaHandler;
+pub(crate) struct MediaHandler;
 
 impl MediaHandler {
     /// GET /files/{id}
@@ -35,7 +35,7 @@ impl MediaHandler {
     }
 
     /// PUT /api/provider/products/{id}/image — multipart, the file in `image`.
-    pub async fn put_product_image(
+    pub(crate) async fn put_product_image(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
@@ -54,7 +54,7 @@ impl MediaHandler {
     }
 
     /// PUT /api/provider/services/{id}/image — multipart, the file in `image`.
-    pub async fn put_service_image(
+    pub(crate) async fn put_service_image(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,

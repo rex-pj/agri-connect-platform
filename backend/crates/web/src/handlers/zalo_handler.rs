@@ -6,7 +6,7 @@ use domain::Error;
 
 use crate::{app_state::AppState, extract::ApiJson, requests::ZaloTokenRequest};
 
-pub struct ZaloHandler;
+pub(crate) struct ZaloHandler;
 
 impl ZaloHandler {
     /// POST /api/zalo/location — `{access_token, token}` → `{lat, lng}`.

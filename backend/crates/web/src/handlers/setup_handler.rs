@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::{app_state::AppState, middleware::auth::MaybeActor};
 
-pub struct SetupHandler;
+pub(crate) struct SetupHandler;
 
 #[derive(Serialize)]
 struct DemoRemoved {
@@ -33,7 +33,7 @@ impl SetupHandler {
     }
 
     /// DELETE /api/setup/seed — remove every demo listing, never a real one.
-    pub async fn remove_seed(
+    pub(crate) async fn remove_seed(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
     ) -> Result<impl IntoResponse, Error> {

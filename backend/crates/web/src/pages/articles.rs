@@ -22,13 +22,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app_state::AppState,
+    extract::parse_id,
     extract::{ApiPath, ApiQuery},
     pages::{
         canonical_url,
         listing::{parse_opt, past_the_end, Pagination},
-        moved_permanently, parse_id,
+        moved_permanently,
     },
-    routes,
+    routes::url,
     shell::Shell,
     slug::slugify,
     views::render_page,
@@ -37,13 +38,9 @@ use crate::{
 /// The articles a hub's section shows before "see all".
 const HUB_SHOWN: i64 = 4;
 
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("article links: {e}")))
-}
-
 /// One article as a card or a line: its own page's address with it.
 #[derive(Serialize)]
-pub struct ArticleCard {
+pub(crate) struct ArticleCard {
     #[serde(flatten)]
     pub post: PostDto,
     pub href: String,
@@ -51,7 +48,7 @@ pub struct ArticleCard {
     pub days_ago: Option<i64>,
 }
 
-pub fn cards(posts: Vec<PostDto>) -> Result<Vec<ArticleCard>, Error> {
+pub(crate) fn cards(posts: Vec<PostDto>) -> Result<Vec<ArticleCard>, Error> {
     let today = vn_today(Utc::now())?;
     posts
         .into_iter()
@@ -71,7 +68,7 @@ pub fn cards(posts: Vec<PostDto>) -> Result<Vec<ArticleCard>, Error> {
 
 /// One of the part's tabs, each an address of its own.
 #[derive(Serialize)]
-pub struct ArticleTab {
+pub(crate) struct ArticleTab {
     pub code: &'static str,
     pub href: String,
     pub current: bool,
@@ -142,7 +139,7 @@ pub async fn hub(shell: Shell, State(state): State<AppState>) -> Result<Response
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     /// One province's articles and the whole region's.
     pub province: String,
@@ -210,7 +207,7 @@ async fn list(
 }
 
 /// GET /articles/news
-pub async fn news(
+pub(crate) async fn news(
     shell: Shell,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -219,7 +216,7 @@ pub async fn news(
 }
 
 /// GET /articles/guides
-pub async fn guides(
+pub(crate) async fn guides(
     shell: Shell,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -228,7 +225,7 @@ pub async fn guides(
 }
 
 /// GET /articles/{id}: 301 to its own address.
-pub async fn by_id(
+pub(crate) async fn by_id(
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
 ) -> Result<Response, Error> {
@@ -254,7 +251,7 @@ struct ArticlePage {
 }
 
 /// GET /articles/{id}/{slug}
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     State(state): State<AppState>,
     ApiPath((raw_id, slug)): ApiPath<(String, String)>,

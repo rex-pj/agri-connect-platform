@@ -4,7 +4,7 @@ use domain::Error;
 
 use crate::{app_state::AppState, extract::ApiPath, labels::Worded, middleware::auth::MaybeActor};
 
-pub struct RoleHandler;
+pub(crate) struct RoleHandler;
 
 impl RoleHandler {
     /// GET /api/admin/roles
@@ -18,7 +18,7 @@ impl RoleHandler {
     }
 
     /// GET /api/admin/roles/{id}
-    pub async fn get_by_id(
+    pub(crate) async fn get_by_id(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,

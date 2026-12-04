@@ -15,7 +15,7 @@ use crate::{
     },
 };
 
-pub struct PartnerHandler;
+pub(crate) struct PartnerHandler;
 
 impl PartnerHandler {
     /// GET /api/admin/partners — a page of them (`page?`).

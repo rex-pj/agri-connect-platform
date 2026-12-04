@@ -18,7 +18,7 @@ use serde::Serialize;
 /// button, so a row reads at a glance; the others stay outlined, and a
 /// finished record (only "reopen") has none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct Step {
+pub(crate) struct Step {
     pub to: &'static str,
     pub look: &'static str,
     pub primary: bool,
@@ -43,7 +43,7 @@ const fn main_step(to: &'static str, look: &'static str) -> Step {
 /// The steps from an inquiry's status: a new one is called back, done or
 /// spam; a contacted one done or spam; a done one reopens as contacted (the
 /// farmer may still review), a spam one as new.
-pub fn inquiry_steps(status: &str) -> &'static [Step] {
+pub(crate) fn inquiry_steps(status: &str) -> &'static [Step] {
     const FROM_NEW: &[Step] = &[
         main_step(INQUIRY_STATUS_CONTACTED, "contacted"),
         step(INQUIRY_STATUS_CLOSED, "done"),
@@ -65,7 +65,7 @@ pub fn inquiry_steps(status: &str) -> &'static [Step] {
 
 /// The steps from a job post's status: an open one is done or spam, the
 /// others reopen.
-pub fn job_steps(status: &str) -> &'static [Step] {
+pub(crate) fn job_steps(status: &str) -> &'static [Step] {
     const FROM_OPEN: &[Step] = &[
         main_step(JOB_STATUS_CLOSED, "done"),
         step(JOB_STATUS_SPAM, "spam"),
@@ -80,7 +80,7 @@ pub fn job_steps(status: &str) -> &'static [Step] {
 
 /// The locale key of an inquiry status's word (`atoms/inquiry_status.html`
 /// words it in templates).
-pub fn inquiry_status_key(status: &str) -> &'static str {
+pub(crate) fn inquiry_status_key(status: &str) -> &'static str {
     match status {
         INQUIRY_STATUS_NEW => "inquiry_status.new",
         INQUIRY_STATUS_CONTACTED => "inquiry_status.contacted",
@@ -90,7 +90,7 @@ pub fn inquiry_status_key(status: &str) -> &'static str {
 }
 
 /// The locale key of a job post status's word (`atoms/job_status.html`).
-pub fn job_status_key(status: &str) -> &'static str {
+pub(crate) fn job_status_key(status: &str) -> &'static str {
     match status {
         JOB_STATUS_OPEN => "job_status.open",
         JOB_STATUS_CLOSED => "job_status.closed",
@@ -99,7 +99,7 @@ pub fn job_status_key(status: &str) -> &'static str {
 }
 
 /// Whether `steps` offer marking spam: the row's confirmation may open.
-pub fn offers_spam(steps: &[Step]) -> bool {
+pub(crate) fn offers_spam(steps: &[Step]) -> bool {
     steps.iter().any(|s| s.look == "spam")
 }
 

@@ -17,25 +17,22 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
         admin::is_refusal,
         forms::FormErrors,
         listing::{parse_opt, past_the_end, with_query, Pagination},
-        parse_id, see_other,
+        see_other,
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page_status,
 };
 
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("review links: {e}")))
-}
-
 #[derive(Serialize)]
-pub struct ReviewRow {
+pub(crate) struct ReviewRow {
     pub review: OwnReviewDto,
     pub action: String,
     /// The answer box: as stored, or as typed after a refusal.
@@ -44,7 +41,7 @@ pub struct ReviewRow {
 }
 
 #[derive(Serialize)]
-pub struct ReviewsPage {
+pub(crate) struct ReviewsPage {
     pub rows: Vec<ReviewRow>,
     /// Every review of the business, all pages.
     pub total: i64,
@@ -126,7 +123,7 @@ async fn reviews_page(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
 }
 
@@ -150,7 +147,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ReplyForm {
+pub(crate) struct ReplyForm {
     pub reply: String,
     /// The list page the card was on, so saving returns to it.
     pub page: String,

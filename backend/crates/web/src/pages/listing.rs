@@ -19,20 +19,34 @@ const PAGE_LINKS_MAX_ALL: i64 = 7;
 
 /// A query value a person may have typed or edited: blank or malformed means
 /// "not set", never an error page.
-pub fn parse_opt<T: std::str::FromStr>(raw: &str) -> Option<T> {
+pub(crate) fn parse_opt<T: std::str::FromStr>(raw: &str) -> Option<T> {
     let raw = raw.trim();
     (!raw.is_empty()).then(|| raw.parse().ok()).flatten()
 }
 
 /// A price filter: whole đồng, not negative.
-pub fn parse_price(raw: &str) -> Option<i64> {
+pub(crate) fn parse_price(raw: &str) -> Option<i64> {
     parse_opt::<i64>(raw).filter(|p| *p >= 0)
+}
+
+/// Owned query pairs borrowed for `with_query` and friends: the one place
+/// that does it.
+pub(crate) fn borrowed<'a, 'k>(pairs: &'a [(&'k str, String)]) -> Vec<(&'k str, &'a str)> {
+    pairs.iter().map(|(k, v)| (*k, v.as_str())).collect()
+}
+
+/// `borrowed`, the page left out: a list's position for its past-the-end
+/// check, which picks the page itself.
+pub(crate) fn without_page<'a, 'k>(pairs: &'a [(&'k str, String)]) -> Vec<(&'k str, &'a str)> {
+    let mut kept = borrowed(pairs);
+    kept.retain(|(k, _)| *k != "page");
+    kept
 }
 
 /// `path?k=v&…` with blank values left out, encoded like a browser submits a
 /// form (`application/x-www-form-urlencoded`), so the link and the form give
 /// the same URL.
-pub fn with_query(path: &str, params: &[(&str, &str)]) -> String {
+pub(crate) fn with_query(path: &str, params: &[(&str, &str)]) -> String {
     let query: Vec<String> = params
         .iter()
         .filter(|(_, v)| !v.trim().is_empty())
@@ -61,7 +75,7 @@ fn encode(value: &str) -> String {
 
 /// A category chip in a filter form.
 #[derive(Debug, Serialize)]
-pub struct CategoryChip {
+pub(crate) struct CategoryChip {
     pub id: i32,
     pub name: String,
     pub icon: String,
@@ -70,7 +84,7 @@ pub struct CategoryChip {
 /// The categories a visitor of `sector` is offered: that sector's and those
 /// of every sector; all of them when no sector is chosen. The same rule as
 /// the lists' `category_in_sector`, for what the page picks from.
-pub fn in_sector(categories: &[CategoryDto], sector: Option<&str>) -> Vec<CategoryDto> {
+pub(crate) fn in_sector(categories: &[CategoryDto], sector: Option<&str>) -> Vec<CategoryDto> {
     categories
         .iter()
         .filter(|c| serves(c, sector))
@@ -79,26 +93,16 @@ pub fn in_sector(categories: &[CategoryDto], sector: Option<&str>) -> Vec<Catego
 }
 
 /// Whether `category` is offered to a visitor of `sector` (`in_sector`).
-pub fn serves(category: &CategoryDto, sector: Option<&str>) -> bool {
+pub(crate) fn serves(category: &CategoryDto, sector: Option<&str>) -> bool {
     match (sector, category.sector.as_deref()) {
         (Some(chosen), Some(own)) => chosen == own,
         _ => true,
     }
 }
 
-/// The sector a list is narrowed to: none once a category is chosen (it is
-/// the filter, and a shared link still shows its rows) or a text is typed (a
-/// search finds everything, unless its own `sector=` narrows it:
-/// `typed_sector`); else the visitor's. The one rule for every list.
-pub fn list_sector(sector: Option<&str>, category: Option<i32>, search: &str) -> Option<String> {
-    sector
-        .filter(|_| category.is_none() && search.trim().is_empty())
-        .map(str::to_owned)
-}
-
 /// One link of `sector_switch::sector_links`: the same search in one sector.
 #[derive(Debug, Serialize)]
-pub struct SectorLink {
+pub(crate) struct SectorLink {
     pub label: String,
     pub icon: String,
     pub href: String,
@@ -109,7 +113,7 @@ pub struct SectorLink {
 /// the shown sectors, and only while `search` has words. Lenient, like every
 /// typed query value: blank or unknown is every sector. Never the cookie: a
 /// search is narrowed only by what its own address says.
-pub fn typed_sector(choices: &[SectorChoice], raw: &str, search: &str) -> Option<String> {
+pub(crate) fn typed_sector(choices: &[SectorChoice], raw: &str, search: &str) -> Option<String> {
     let raw = raw.trim();
     (!search.trim().is_empty() && !raw.is_empty())
         .then(|| choices.iter().find(|s| s.value == raw))
@@ -120,7 +124,7 @@ pub fn typed_sector(choices: &[SectorChoice], raw: &str, search: &str) -> Option
 /// The links that narrow the typed search at `path` to one sector, "every
 /// sector" first, `sector` marked; `kept` are its other parameters (without
 /// `sector` and the page).
-pub fn sector_links(
+pub(crate) fn sector_links(
     choices: &[SectorChoice],
     path: &str,
     kept: &[(&str, &str)],
@@ -141,7 +145,7 @@ pub fn sector_links(
         .collect()
 }
 
-pub fn chips(categories: &[CategoryDto]) -> Vec<CategoryChip> {
+pub(crate) fn chips(categories: &[CategoryDto]) -> Vec<CategoryChip> {
     categories
         .iter()
         .map(|c| CategoryChip {
@@ -153,14 +157,14 @@ pub fn chips(categories: &[CategoryDto]) -> Vec<CategoryChip> {
 }
 
 #[derive(Debug, Serialize)]
-pub struct SortChip {
+pub(crate) struct SortChip {
     pub value: &'static str,
     pub label: String,
 }
 
 /// The price inputs, as typed (only lists that have prices).
 #[derive(Debug, Serialize)]
-pub struct PriceRange {
+pub(crate) struct PriceRange {
     pub min: String,
     pub max: String,
 }
@@ -168,7 +172,7 @@ pub struct PriceRange {
 /// The search-and-filter form of a list page, as the visitor left it. One
 /// shape for every list, so one organism (`list_filters`) renders them all.
 #[derive(Debug, Serialize)]
-pub struct FilterForm {
+pub(crate) struct FilterForm {
     pub action: String,
     pub placeholder: String,
     pub q: String,
@@ -191,7 +195,7 @@ pub struct FilterForm {
 
 /// The category `id` among `categories` (already narrowed to one type), or
 /// a 404: a service id on a product page does not exist there.
-pub fn find_category(categories: &[CategoryDto], id: i32) -> Result<CategoryDto, Error> {
+pub(crate) fn find_category(categories: &[CategoryDto], id: i32) -> Result<CategoryDto, Error> {
     categories
         .iter()
         .find(|c| c.id == id)
@@ -201,7 +205,7 @@ pub fn find_category(categories: &[CategoryDto], id: i32) -> Result<CategoryDto,
 
 /// 301 to the canonical category URL when `path` is another spelling of it,
 /// keeping the page number.
-pub fn redirect_to_canonical(
+pub(crate) fn redirect_to_canonical(
     path: &str,
     canonical: &str,
     page: i64,
@@ -214,11 +218,62 @@ pub fn redirect_to_canonical(
     Some(moved_permanently(&with_query(canonical, keep)))
 }
 
+/// The result tabs of `/search` and `/explore`, in the bottom tabs' order:
+/// the one definition of their codes (`tab=`) and labels. `/explore` has no
+/// "all".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Tab {
+    All,
+    Services,
+    Products,
+    Providers,
+}
+
+impl Tab {
+    pub(crate) const ALL: [Tab; 4] = [Tab::All, Tab::Services, Tab::Products, Tab::Providers];
+
+    pub(crate) const fn as_str(self) -> &'static str {
+        match self {
+            Tab::All => "all",
+            Tab::Services => "services",
+            Tab::Products => "products",
+            Tab::Providers => "providers",
+        }
+    }
+
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Tab::All => "search.tab_all",
+            Tab::Services => "nav.services",
+            Tab::Products => "nav.products",
+            Tab::Providers => "nav.shops",
+        }
+    }
+
+    pub(crate) fn parse(raw: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|t| t.as_str() == raw.trim())
+            .unwrap_or(Tab::All)
+    }
+}
+
+/// One link of `molecules/tab_nav.html`; `tab` names the panel it shows.
+#[derive(Debug, Serialize)]
+pub(crate) struct TabLink {
+    pub tab: &'static str,
+    pub label: String,
+    pub href: String,
+    pub count: Option<i64>,
+    pub active: bool,
+}
+
 /// The page of one list on a page holding several lists, each in its own
 /// tab (`/search`, `/explore`): `page` belongs to the chosen tab's list;
 /// every other list opens on its first page. Each list then has its own page
 /// links, carrying its `tab`, so paging one never moves another.
-pub fn tab_page(chosen: &str, tab: &str, page: i64) -> i64 {
+pub(crate) fn tab_page(chosen: Tab, tab: Tab, page: i64) -> i64 {
     if chosen == tab {
         page.max(1)
     } else {
@@ -229,7 +284,7 @@ pub fn tab_page(chosen: &str, tab: &str, page: i64) -> i64 {
 /// A page number past the last page (an old link after listings were
 /// removed, or a typed one): 303 to the last page, keeping the filters,
 /// instead of an empty list. `None` when `page` is a page that exists.
-pub fn past_the_end(
+pub(crate) fn past_the_end(
     path: &str,
     params: &[(&str, &str)],
     page: i64,
@@ -248,7 +303,7 @@ pub fn past_the_end(
 
 /// The hero line of a category page: its description and how many results,
 /// worded by `count_key` (a text with a `{count}`).
-pub fn category_sub(
+pub(crate) fn category_sub(
     locale: &Locale,
     category: &CategoryDto,
     total: i64,
@@ -263,7 +318,7 @@ pub fn category_sub(
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct PageLink {
+pub(crate) struct PageLink {
     /// `None` for an ellipsis.
     pub number: Option<i64>,
     pub href: String,
@@ -271,7 +326,7 @@ pub struct PageLink {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct Pagination {
+pub(crate) struct Pagination {
     pub prev: Option<String>,
     pub next: Option<String>,
     pub pages: Vec<PageLink>,

@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::Worded,
     middleware::auth::Viewer,
@@ -34,18 +35,18 @@ use crate::{
         },
         forms::{reason, FormErrors},
         listing::Pagination,
-        parse_id, see_other,
+        see_other,
     },
 };
 
 #[derive(Serialize)]
-pub struct UserRow {
+pub(crate) struct UserRow {
     pub user: AdminUserDto,
     pub href: String,
 }
 
 #[derive(Serialize)]
-pub struct UsersPage {
+pub(crate) struct UsersPage {
     pub total: i64,
     pub rows: Vec<UserRow>,
     pub pagination: Option<Pagination>,
@@ -124,7 +125,7 @@ pub async fn list(
 }
 
 #[derive(Serialize)]
-pub struct UserPage {
+pub(crate) struct UserPage {
     pub user: AdminUserDetailDto,
     /// Its name, state and actions (turn on; what it manages; turning it
     /// off in the menu), and the confirmation.
@@ -149,7 +150,7 @@ pub struct UserPage {
 /// The account's name and email as the form shows them: stored, or as typed
 /// after a refusal with its messages.
 #[derive(Serialize)]
-pub struct UserEdit {
+pub(crate) struct UserEdit {
     pub action: String,
     pub full_name: String,
     pub new_email: String,
@@ -160,7 +161,7 @@ pub struct UserEdit {
 /// account to (its current one: no move), with an optional reason.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct EditForm {
+pub(crate) struct EditForm {
     pub full_name: String,
     pub new_email: String,
     pub reason: String,
@@ -382,7 +383,7 @@ async fn user_page(
 }
 
 /// GET /admin/users/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -442,7 +443,7 @@ fn on_page(open: bool) -> impl FnOnce(FormErrors) -> Refused {
 /// POST /admin/users/{id}/profile — the account's name, and the address to
 /// move it to when the box holds another one (a link is sent there: the
 /// account keeps its address until it is opened).
-pub async fn save_profile(
+pub(crate) async fn save_profile(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -477,7 +478,7 @@ pub async fn save_profile(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ReasonForm {
+pub(crate) struct ReasonForm {
     pub reason: String,
 }
 
@@ -511,12 +512,12 @@ pub async fn send_password_reset(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct RoleForm {
+pub(crate) struct RoleForm {
     pub role_code: String,
 }
 
 /// POST /admin/users/{id}/role
-pub async fn change_role(
+pub(crate) async fn change_role(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -544,14 +545,14 @@ pub async fn change_role(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to activate, "false" to deactivate.
     pub is_active: String,
     pub reason: String,
 }
 
 /// POST /admin/users/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

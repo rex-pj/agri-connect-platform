@@ -16,7 +16,26 @@
 //! says; `sector=` (the links over the results) narrows this one search and
 //! is never remembered.
 
-use crate::{middleware::client_ip::ClientIp, pages::visitor};
+use crate::{
+    app_state::AppState,
+    constants::SEARCH_PREVIEW_COUNT,
+    extract::ApiQuery,
+    middleware::{
+        client_ip::ClientIp,
+        phones::{capped, Phones},
+    },
+    pages::{
+        cards::{rated_providers, rated_services, ProviderCard, ServiceCard},
+        listing::{
+            parse_opt, sector_links, tab_page, typed_sector, with_query, Pagination, SectorLink,
+            Tab, TabLink,
+        },
+        see_other, visitor,
+    },
+    routes::url,
+    shell::Shell,
+    views::render_page,
+};
 use application::{
     features::Feature,
     inputs::{BrowseParams, SearchInput, SearchPlace},
@@ -32,25 +51,9 @@ use domain::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    app_state::AppState,
-    constants::SEARCH_PREVIEW_COUNT,
-    extract::ApiQuery,
-    pages::{
-        cards::{capped, rated_providers, rated_services, Phones, ProviderCard, ServiceCard},
-        listing::{
-            parse_opt, sector_links, tab_page, typed_sector, with_query, Pagination, SectorLink,
-        },
-        see_other,
-    },
-    routes,
-    shell::Shell,
-    views::render_page,
-};
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct SearchQuery {
+pub(crate) struct SearchQuery {
     pub q: String,
     pub tab: String,
     /// One sector's results; blank or unknown: every sector's.
@@ -59,56 +62,8 @@ pub struct SearchQuery {
     pub page: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Tab {
-    All,
-    Services,
-    Products,
-    Providers,
-}
-
-impl Tab {
-    const ALL: [Tab; 4] = [Tab::All, Tab::Services, Tab::Products, Tab::Providers];
-
-    const fn as_str(self) -> &'static str {
-        match self {
-            Tab::All => "all",
-            Tab::Services => "services",
-            Tab::Products => "products",
-            Tab::Providers => "providers",
-        }
-    }
-
-    const fn label(self) -> &'static str {
-        match self {
-            Tab::All => "search.tab_all",
-            Tab::Services => "nav.services",
-            Tab::Products => "nav.products",
-            Tab::Providers => "nav.shops",
-        }
-    }
-
-    fn parse(raw: &str) -> Self {
-        Self::ALL
-            .into_iter()
-            .find(|t| t.as_str() == raw.trim())
-            .unwrap_or(Tab::All)
-    }
-}
-
-/// One link of `molecules/tab_nav.html`; `tab` names the panel it shows.
-#[derive(Debug, Serialize)]
-pub struct TabLink {
-    pub tab: &'static str,
-    pub label: String,
-    pub href: String,
-    pub count: Option<i64>,
-    pub active: bool,
-}
-
 #[derive(Serialize)]
-pub struct SearchPage {
+pub(crate) struct SearchPage {
     pub q: String,
     /// Everything found, of every kind: none is the page's one empty state.
     pub total: i64,
@@ -137,10 +92,6 @@ pub struct SearchPage {
     pub provider_total: i64,
     pub providers_more: Option<String>,
     pub provider_pages: Option<Pagination>,
-}
-
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("search links: {e}")))
 }
 
 /// The results of one search: of each kind, the page `page_of` it says.
@@ -201,7 +152,7 @@ async fn find(
     })
 }
 
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     ip: Option<Extension<ClientIp>>,
@@ -210,14 +161,14 @@ pub async fn show(
 ) -> Result<Response, Error> {
     let q = query.q.trim().to_owned();
     let tab = Tab::parse(&query.tab);
-    let search_url = url("search")?;
+    let search_url = url("search", &[])?;
     let sector = typed_sector(&shell.sectors, &query.sector, &q);
     let sector = sector.as_deref();
     let tab_param = |t: Tab| if t == Tab::All { "" } else { t.as_str() };
 
     // `page` belongs to the tab asked for; every other kind opens on page 1.
     let page_no = parse_opt::<i64>(&query.page).unwrap_or(1);
-    let page_of = |t: Tab| tab_page(tab.as_str(), t.as_str(), page_no);
+    let page_of = |t: Tab| tab_page(tab, t, page_no);
     let found = if q.is_empty() {
         None
     } else {
@@ -427,7 +378,7 @@ pub async fn show(
 
 #[cfg(test)]
 mod tests {
-    use super::Tab;
+    use crate::pages::listing::Tab;
 
     #[test]
     fn unknown_tabs_show_everything() {

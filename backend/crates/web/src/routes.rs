@@ -6,31 +6,31 @@
 
 /// Uploaded images. Also the router's patterns, so the served path and the
 /// linked one cannot differ.
-pub const FILE_PATH: &str = "/files/{id}";
-pub const FILE_THUMB_PATH: &str = "/files/{id}/thumb";
+pub(crate) const FILE_PATH: &str = "/files/{id}";
+pub(crate) const FILE_THUMB_PATH: &str = "/files/{id}/thumb";
 const FILES_PREFIX: &str = "/files/";
 
 /// The bundled assets: the router's pattern and the prefix `asset_url`
 /// links under.
-pub const STATIC_ROUTE: &str = "/static/{*path}";
-pub const STATIC_PREFIX: &str = "/static/";
+pub(crate) const STATIC_ROUTE: &str = "/static/{*path}";
+pub(crate) const STATIC_PREFIX: &str = "/static/";
 
 /// The map's tiles: the router's pattern, and the template the map
 /// fills (Leaflet writes `{z}/{x}/{y}` the same way). Never a page.
-pub const MAP_TILE_PATH: &str = "/map/tiles/{z}/{x}/{y}";
+pub(crate) const MAP_TILE_PATH: &str = "/map/tiles/{z}/{x}/{y}";
 const MAP_TILES_PREFIX: &str = "/map/tiles/";
 
 /// The probes: the router's paths and the `healthcheck` command's.
-pub const HEALTH_LIVE_PATH: &str = "/health/live";
-pub const HEALTH_READY_PATH: &str = "/health/ready";
+pub(crate) const HEALTH_LIVE_PATH: &str = "/health/live";
+pub(crate) const HEALTH_READY_PATH: &str = "/health/ready";
 const HEALTH_PREFIX: &str = "/health/";
 
 /// The JSON API.
-pub const API_PREFIX: &str = "/api/";
+pub(crate) const API_PREFIX: &str = "/api/";
 
 /// Requests for an asset, an uploaded file, the favicon or a probe: never a
 /// page, never a session.
-pub fn is_asset_path(path: &str) -> bool {
+pub(crate) fn is_asset_path(path: &str) -> bool {
     path.starts_with(STATIC_PREFIX)
         || path.starts_with(FILES_PREFIX)
         || path.starts_with(HEALTH_PREFIX)
@@ -39,7 +39,7 @@ pub fn is_asset_path(path: &str) -> bool {
 }
 
 /// (name, pattern). `{param}` segments are filled from the call's arguments.
-pub const ROUTES: &[(&str, &str)] = &[
+pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("home", "/"),
     ("login", "/login"),
     ("logout", "/logout"),
@@ -239,6 +239,17 @@ impl std::fmt::Display for UrlError {
             Self::MissingParam { route, param } => write!(f, "route {route:?} needs {param:?}"),
             Self::UnusedParam { route, param } => write!(f, "route {route:?} has no {param:?}"),
         }
+    }
+}
+
+impl std::error::Error for UrlError {}
+
+/// A link that cannot be built is a bug in the code, never the visitor's:
+/// an internal error. The one conversion: pages and handlers write
+/// `routes::url(…)?`, never their own mapping.
+impl From<UrlError> for domain::Error {
+    fn from(e: UrlError) -> Self {
+        domain::Error::internal(format!("links: {e}"))
     }
 }
 

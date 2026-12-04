@@ -31,10 +31,12 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::sector_name,
     locale::Locale,
     middleware::auth::Viewer,
+    pages::listing::without_page,
     pages::{
         admin::{
             chosen_tab, history_rows, is_refusal, record_tabs, render_admin, tab_href, to_tab, url,
@@ -43,7 +45,7 @@ use crate::{
         },
         forms::{reason, FormErrors},
         listing::{past_the_end, with_query, Pagination},
-        parse_id, see_other,
+        see_other,
     },
 };
 
@@ -53,7 +55,7 @@ const CATEGORY_PREFIX: &str = "cat.";
 /// The partner form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct PartnerForm {
+pub(crate) struct PartnerForm {
     pub name: String,
     pub kind: String,
     pub contact_name: String,
@@ -85,7 +87,7 @@ impl PartnerForm {
 
 /// The contract form as typed: the plain boxes, and the ticked categories.
 #[derive(Debug, Default, Serialize)]
-pub struct ContractForm {
+pub(crate) struct ContractForm {
     /// `p82` (a whole province) or `w28439` (one ward).
     pub area: String,
     pub starts_on: String,
@@ -150,7 +152,7 @@ impl ContractForm {
 }
 
 #[derive(Serialize)]
-pub struct KindOption {
+pub(crate) struct KindOption {
     pub label: String,
     pub value: &'static str,
 }
@@ -219,14 +221,14 @@ fn kinds(locale: &Locale) -> Vec<KindOption> {
 }
 
 #[derive(Serialize)]
-pub struct PartnerRow {
+pub(crate) struct PartnerRow {
     pub partner: PartnerDto,
     pub href: String,
     pub kind_label: String,
 }
 
 #[derive(Serialize)]
-pub struct PartnersPage {
+pub(crate) struct PartnersPage {
     pub rows: Vec<PartnerRow>,
     pub kpis: PartnerKpiDto,
     /// Each revenue area's demand report, by its value (`p82`, `w28439`).
@@ -273,9 +275,8 @@ async fn list_page(
         partners.kpis(actor)
     )?;
     let path = url("admin_partners", &[])?;
-    let mut kept = position.query();
-    kept.retain(|(k, _)| *k != "page");
-    let kept: Vec<(&str, &str)> = kept.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let kept = position.query();
+    let kept = without_page(&kept);
     if let Some(redirect) = past_the_end(&path, &kept, list.page, list.total_pages) {
         return redirect;
     }
@@ -382,14 +383,14 @@ pub async fn create(
 /// The account form as typed. The password is never sent back.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct AccountForm {
+pub(crate) struct AccountForm {
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
 }
 
 /// The form of the page that came back refused, with its values as typed.
-pub enum Typed {
+pub(crate) enum Typed {
     Profile(PartnerForm),
     Account(AccountForm),
     Contract(ContractForm),
@@ -398,13 +399,13 @@ pub enum Typed {
 /// One contract on the partner's page: a short line leading to its own
 /// page (`contracts::show`), where it is edited and its shops sponsored.
 #[derive(Serialize)]
-pub struct ContractRow {
+pub(crate) struct ContractRow {
     pub contract: ContractDto,
     pub href: String,
 }
 
 #[derive(Serialize)]
-pub struct CategoryOption {
+pub(crate) struct CategoryOption {
     pub id: i32,
     pub name: String,
     pub field: String,
@@ -526,7 +527,7 @@ fn partner_controls(
 }
 
 #[derive(Serialize)]
-pub struct PartnerPage {
+pub(crate) struct PartnerPage {
     pub partner: PartnerDto,
     /// Its name, states and actions, and the confirmation.
     pub header: RecordHeader,
@@ -632,11 +633,7 @@ async fn partner_page(
     };
     if on_contracts {
         let wanted_query = position.query();
-        let params: Vec<(&str, &str)> = wanted_query
-            .iter()
-            .filter(|(k, _)| *k != "page")
-            .map(|(k, v)| (*k, v.as_str()))
-            .collect();
+        let params: Vec<(&str, &str)> = without_page(&wanted_query);
         if let Some(redirect) = past_the_end(&path, &params, contracts.page, contracts.total_pages)
         {
             return redirect;
@@ -798,7 +795,7 @@ async fn after(
 }
 
 /// GET /admin/partners/{id} (`?tab=`, the contracts' `?page=`)
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -848,14 +845,14 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to turn the partner on, "false" to turn it off.
     pub is_active: String,
     pub reason: String,
 }
 
 /// POST /admin/partners/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

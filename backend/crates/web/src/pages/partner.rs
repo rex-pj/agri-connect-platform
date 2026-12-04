@@ -19,20 +19,16 @@ use crate::{
         see_other,
     },
     requests::DemandQuery,
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page,
 };
 
 /// The file name the partner's CSV downloads as.
-pub const PARTNER_CSV_NAME: &str = "bao-cao-doi-tac.csv";
-
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("partner links: {e}")))
-}
+pub(crate) const PARTNER_CSV_NAME: &str = "bao-cao-doi-tac.csv";
 
 #[derive(Serialize)]
-pub struct PartnerPage {
+pub(crate) struct PartnerPage {
     pub own: PartnerReportDto,
     /// Every sector, to name a row's.
     pub sectors: Vec<CodeOption>,
@@ -43,7 +39,7 @@ pub struct PartnerPage {
 }
 
 /// GET /partner
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,

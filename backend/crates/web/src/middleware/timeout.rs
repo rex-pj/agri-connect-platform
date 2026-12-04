@@ -14,7 +14,7 @@ use domain::{Error, ErrorCode};
 
 use crate::constants::REQUEST_TIMEOUT_SECS;
 
-pub async fn enforce(req: Request, next: Next) -> Response {
+pub(crate) async fn enforce(req: Request, next: Next) -> Response {
     let limit = Duration::from_secs(REQUEST_TIMEOUT_SECS);
     match tokio::time::timeout(limit, next.run(req)).await {
         Ok(response) => response,

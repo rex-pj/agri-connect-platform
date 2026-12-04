@@ -187,7 +187,7 @@ async fn settings(state: &AppState) -> Arc<Settings> {
 /// The gate: in front of every route, inside the error renderer (its 404 is
 /// a page or JSON like any other) and after the session is renewed (a
 /// previewing admin with an expired access token is still known).
-pub async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Response {
+pub(crate) async fn gate(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let Some(feature) = feature_of(req.uri().path(), req.uri().query()) else {
         return next.run(req).await;
     };

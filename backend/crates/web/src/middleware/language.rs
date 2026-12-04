@@ -15,9 +15,9 @@ use crate::{
 };
 
 /// Set by `POST /language` (`pages::language`).
-pub const LANG_COOKIE: &str = "lang";
+pub(crate) const LANG_COOKIE: &str = "lang";
 
-pub async fn scope_request(req: Request, next: Next) -> Response {
+pub(crate) async fn scope_request(req: Request, next: Next) -> Response {
     let lang = request_cookie(req.headers(), LANG_COOKIE)
         .and_then(Lang::parse)
         .unwrap_or(Lang::DEFAULT);
@@ -27,7 +27,7 @@ pub async fn scope_request(req: Request, next: Next) -> Response {
 /// The language of ours the browser ranks highest in `Accept-Language`
 /// (`en-US,en;q=0.9,vi;q=0.8` → English). Only ever offered, never applied:
 /// many farmers' phones are set to English while they read Vietnamese.
-pub fn preferred_language(headers: &HeaderMap) -> Option<Lang> {
+pub(crate) fn preferred_language(headers: &HeaderMap) -> Option<Lang> {
     let header = headers.get(header::ACCEPT_LANGUAGE)?.to_str().ok()?;
     let mut ranked: Vec<(f32, Lang)> = header
         .split(',')

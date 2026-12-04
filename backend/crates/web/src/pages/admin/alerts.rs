@@ -19,9 +19,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::{alert_reach as reach, sector_options, CodeOption},
     middleware::auth::Viewer,
+    pages::listing::without_page,
     pages::{
         admin::{
             alert_kinds::{self, TAB_KINDS},
@@ -30,14 +32,14 @@ use crate::{
         },
         forms::{reason, FormErrors},
         listing::{past_the_end, Pagination},
-        moved_permanently, parse_id, see_other,
+        moved_permanently, see_other,
     },
 };
 
 /// The form as typed: dates as the date boxes send them (`YYYY-MM-DD`).
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct AlertForm {
+pub(crate) struct AlertForm {
     pub kind: String,
     pub sector: String,
     pub province_code: String,
@@ -79,14 +81,14 @@ impl AlertForm {
 
 /// The choices of the form's selects.
 #[derive(Serialize)]
-pub struct AlertChoices {
+pub(crate) struct AlertChoices {
     pub kinds: Vec<CodeOption>,
     pub sectors: Vec<CodeOption>,
     pub provinces: Vec<ProvinceOption>,
 }
 
 #[derive(Serialize)]
-pub struct ProvinceOption {
+pub(crate) struct ProvinceOption {
     pub value: String,
     pub label: String,
 }
@@ -121,7 +123,7 @@ async fn choices(state: &AppState, actor: &Actor) -> Result<AlertChoices, Error>
 }
 
 #[derive(Serialize)]
-pub struct AlertRow {
+pub(crate) struct AlertRow {
     pub alert: AlertDto,
     pub kind_label: String,
     pub reach: String,
@@ -133,13 +135,13 @@ pub struct AlertRow {
 
 /// An alert in its edit sheet, with who it reaches.
 #[derive(Serialize)]
-pub struct EditedAlert {
+pub(crate) struct EditedAlert {
     pub alert: AlertDto,
     pub reach: String,
 }
 
 #[derive(Serialize)]
-pub struct AlertsPage {
+pub(crate) struct AlertsPage {
     /// How many alerts match, for the result bar.
     pub total: i64,
     pub search: SearchBox,
@@ -186,11 +188,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
     )?;
     let path = url("admin_alerts", &[])?;
     let wanted_query = asked_position.query();
-    let wanted: Vec<(&str, &str)> = wanted_query
-        .iter()
-        .filter(|(k, _)| *k != "page")
-        .map(|(k, v)| (*k, v.as_str()))
-        .collect();
+    let wanted: Vec<(&str, &str)> = without_page(&wanted_query);
     if let Some(redirect) = past_the_end(&path, &wanted, alerts.page, alerts.total_pages) {
         return redirect;
     }
@@ -301,7 +299,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The alert (or kind) whose "turn off" confirmation is open.
     pub hide: String,
     /// The alert (or kind) whose edit sheet is open.
@@ -319,7 +317,7 @@ pub struct ListQuery {
 }
 
 /// The page's two tabs: the alerts, and their kinds (`kinds_tab`).
-pub fn tabs(state: &AppState, kinds_tab: bool) -> Result<Vec<AdminTab>, Error> {
+pub(crate) fn tabs(state: &AppState, kinds_tab: bool) -> Result<Vec<AdminTab>, Error> {
     Ok(vec![
         AdminTab {
             label: state.locale().text("alert.tab_alerts"),
@@ -412,7 +410,7 @@ pub async fn create(
 }
 
 /// GET /admin/alerts/{id}: the alert's edit sheet on the list.
-pub async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
+pub(crate) async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
     let id = parse_id(&raw_id, ErrorCode::AlertNotFound)?;
     moved_permanently(&ListPosition::default().edit_href("admin_alerts", &[], id)?)
 }
@@ -453,7 +451,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to turn on, "false" to turn off.
     pub is_active: String,
     pub reason: String,
@@ -467,7 +465,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/alerts/{id}/status: back on the list.
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

@@ -11,7 +11,7 @@ use axum::{
 use domain::{Error, ErrorCode};
 use serde::de::DeserializeOwned;
 
-pub struct ApiJson<T>(pub T);
+pub(crate) struct ApiJson<T>(pub T);
 
 impl<T, S> FromRequest<S> for ApiJson<T>
 where
@@ -45,7 +45,7 @@ where
     }
 }
 
-pub struct ApiPath<T>(pub T);
+pub(crate) struct ApiPath<T>(pub T);
 
 impl<T, S> FromRequestParts<S> for ApiPath<T>
 where
@@ -62,7 +62,7 @@ where
     }
 }
 
-pub struct ApiQuery<T>(pub T);
+pub(crate) struct ApiQuery<T>(pub T);
 
 impl<T, S> FromRequestParts<S> for ApiQuery<T>
 where
@@ -81,7 +81,7 @@ where
 
 /// `multipart/form-data`, for uploads. A request of another type is refused
 /// with `invalid_request_body`.
-pub struct ApiMultipart(pub axum::extract::Multipart);
+pub(crate) struct ApiMultipart(pub axum::extract::Multipart);
 
 impl<S> FromRequest<S> for ApiMultipart
 where
@@ -100,7 +100,7 @@ where
 impl ApiMultipart {
     /// The bytes of the part named `name`; other parts are skipped. Over
     /// `max` bytes is `file_too_large`, so the user learns the cap.
-    pub async fn into_field(self, name: &str, max: usize) -> Result<Vec<u8>, Error> {
+    pub(crate) async fn into_field(self, name: &str, max: usize) -> Result<Vec<u8>, Error> {
         let mut form = self.0;
         while let Some(field) = form
             .next_field()
@@ -122,7 +122,7 @@ impl ApiMultipart {
     /// `#[serde(default)]`, like an `ApiForm` struct), and the file in
     /// `file_field`, `None` when no file was chosen (a browser then sends an
     /// empty part).
-    pub async fn into_form<T: DeserializeOwned>(
+    pub(crate) async fn into_form<T: DeserializeOwned>(
         self,
         file_field: &str,
         max: usize,
@@ -134,7 +134,7 @@ impl ApiMultipart {
     /// `into_form` with several file boxes (`file_fields`): each file chosen
     /// as (its box's name, its bytes), in the order sent; a box left empty
     /// is left out.
-    pub async fn into_form_files<T: DeserializeOwned>(
+    pub(crate) async fn into_form_files<T: DeserializeOwned>(
         self,
         file_fields: &[&str],
         max: usize,
@@ -175,7 +175,7 @@ fn multipart_error(e: axum::extract::multipart::MultipartError, max: usize) -> E
 }
 
 /// `application/x-www-form-urlencoded`, for page forms that work without JS.
-pub struct ApiForm<T>(pub T);
+pub(crate) struct ApiForm<T>(pub T);
 
 impl<T, S> FromRequest<S> for ApiForm<T>
 where
@@ -190,4 +190,10 @@ where
             .map(|axum::Form(v)| Self(v))
             .map_err(Error::from)
     }
+}
+
+/// A path id that is not a number is a missing record, not a bad request: a
+/// person typed or pasted it. Pages and the JSON API alike.
+pub(crate) fn parse_id(raw: &str, missing: ErrorCode) -> Result<i32, Error> {
+    raw.parse::<i32>().map_err(|_| Error::new(missing))
 }

@@ -4,7 +4,7 @@ use domain::Error;
 
 use crate::{app_state::AppState, extract::ApiPath, labels::Worded, middleware::auth::MaybeActor};
 
-pub struct PermissionHandler;
+pub(crate) struct PermissionHandler;
 
 impl PermissionHandler {
     /// GET /api/admin/permissions

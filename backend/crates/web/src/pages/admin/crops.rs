@@ -28,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
@@ -38,14 +39,14 @@ use crate::{
         },
         forms::{reason, whole_number, FormErrors},
         listing::parse_opt,
-        moved_permanently, parse_id, see_other,
+        moved_permanently, see_other,
     },
 };
 
 /// The form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct CropForm {
+pub(crate) struct CropForm {
     pub name: String,
     /// The commodity's id, as sent.
     pub commodity_id: String,
@@ -63,7 +64,7 @@ impl CropForm {
     }
 
     /// A fresh form for a crop of `commodity` (its own page's sheet).
-    pub fn for_commodity(state: &AppState, commodity: i32) -> Self {
+    pub(crate) fn for_commodity(state: &AppState, commodity: i32) -> Self {
         Self {
             commodity_id: commodity.to_string(),
             ..Self::fresh(state)
@@ -90,7 +91,7 @@ impl CropForm {
 }
 
 #[derive(Serialize)]
-pub struct CropRow {
+pub(crate) struct CropRow {
     pub crop: CropDto,
     pub href: String,
     pub status_action: String,
@@ -98,7 +99,7 @@ pub struct CropRow {
 }
 
 #[derive(Serialize)]
-pub struct CropsPage {
+pub(crate) struct CropsPage {
     pub tabs: Vec<AdminTab>,
     pub search: SearchBox,
     /// The shown / hidden chips.
@@ -117,7 +118,7 @@ pub struct CropsPage {
 }
 
 /// The list around the create sheet.
-pub struct ListView {
+pub(crate) struct ListView {
     /// The words searched.
     q: String,
     commodity_id: String,
@@ -133,7 +134,13 @@ pub struct ListView {
 impl ListView {
     /// The list narrowed to the names with `q`, one commodity, shown or
     /// hidden.
-    pub fn narrowed(self, q: String, commodity_id: String, state: String, sort: String) -> Self {
+    pub(crate) fn narrowed(
+        self,
+        q: String,
+        commodity_id: String,
+        state: String,
+        sort: String,
+    ) -> Self {
         Self {
             q,
             commodity_id,
@@ -257,7 +264,7 @@ pub async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Resul
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The crop whose hide confirmation is open.
     pub hide: String,
 }
@@ -305,7 +312,7 @@ pub async fn create(
 }
 
 #[derive(Serialize)]
-pub struct CropPage {
+pub(crate) struct CropPage {
     pub crop: CropDto,
     /// Its name, state and actions (enter a price, hide / show; its
     /// commodity and every price in the menu), and the confirmation.
@@ -438,7 +445,7 @@ fn redirect_to(id: i32, flash: Flash) -> Result<Response, Error> {
 }
 
 /// GET /admin/crops/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -485,7 +492,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -494,7 +501,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/crops/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

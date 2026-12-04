@@ -63,7 +63,7 @@ const FIELD_KEY: &str = "key";
 /// now, a file box named after the setting, and "use the default" behind a
 /// confirmation while one is uploaded.
 #[derive(Debug, Serialize)]
-pub struct ImageView {
+pub(crate) struct ImageView {
     pub key: &'static str,
     /// The key as an element id (`brand-logo`); the confirmation's is
     /// `remove-` and it.
@@ -82,7 +82,7 @@ pub struct ImageView {
 
 /// What the identity tab's preview falls back on while a box is empty.
 #[derive(Debug, Serialize)]
-pub struct BrandDefaults {
+pub(crate) struct BrandDefaults {
     pub name: String,
     pub tagline: String,
     pub description: String,
@@ -103,13 +103,13 @@ impl BrandDefaults {
 /// `?tab=`: the group shown; anything else is the first one.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct SettingsQuery {
+pub(crate) struct SettingsQuery {
     pub tab: String,
 }
 
 /// One setting as its form shows it.
 #[derive(Debug, Serialize)]
-pub struct SettingView {
+pub(crate) struct SettingView {
     pub key: &'static str,
     /// The key as an element id (`jobs-open_days`).
     pub id: String,
@@ -134,7 +134,7 @@ pub struct SettingView {
 
 /// What a feature's row shows beside its three choices.
 #[derive(Debug, Serialize)]
-pub struct FeatureView {
+pub(crate) struct FeatureView {
     pub icon: &'static str,
     /// "Hiện ở: …": every way in that is hidden with it.
     pub where_line: String,
@@ -148,7 +148,7 @@ pub struct FeatureView {
 
 /// One place of a feature's page, a checkbox (`features::Placement`).
 #[derive(Debug, Serialize)]
-pub struct PlaceChoice {
+pub(crate) struct PlaceChoice {
     pub key: &'static str,
     pub id: String,
     /// `top`, `phone` or `footer`.
@@ -162,7 +162,7 @@ pub struct PlaceChoice {
 /// and the footer as the boxes stand (Alpine `navPreview` keeps it in step
 /// with what is ticked; without JS it shows the form as shown).
 #[derive(Debug, Serialize)]
-pub struct NavPreview {
+pub(crate) struct NavPreview {
     pub top: Vec<PreviewItem>,
     pub phone: Vec<PreviewItem>,
     pub footer: Vec<PreviewItem>,
@@ -180,7 +180,7 @@ pub struct NavPreview {
 /// One link of the preview: a fixed one (home, services, the account), or
 /// a feature's, shown while its place is ticked and it is not off.
 #[derive(Debug, Serialize)]
-pub struct PreviewItem {
+pub(crate) struct PreviewItem {
     pub icon: &'static str,
     pub label: String,
     /// Its place's checkbox and its feature's stage radios; `None` fixed.
@@ -193,7 +193,7 @@ pub struct PreviewItem {
 
 /// One of a feature's three choices, a radio button.
 #[derive(Debug, Serialize)]
-pub struct StageChoice {
+pub(crate) struct StageChoice {
     pub value: &'static str,
     pub label: String,
     pub hint: String,
@@ -202,7 +202,7 @@ pub struct StageChoice {
 
 /// A line of the reset card: what goes back to what.
 #[derive(Debug, Serialize)]
-pub struct ResetLine {
+pub(crate) struct ResetLine {
     pub label: String,
     pub current: String,
     pub default: String,
@@ -210,7 +210,7 @@ pub struct ResetLine {
 
 /// The group shown.
 #[derive(Debug, Serialize)]
-pub struct GroupView {
+pub(crate) struct GroupView {
     pub code: &'static str,
     pub icon: &'static str,
     pub title: String,
@@ -227,7 +227,7 @@ pub struct GroupView {
 }
 
 #[derive(Debug, Serialize)]
-pub struct SettingsPage {
+pub(crate) struct SettingsPage {
     pub tabs: Vec<AdminTab>,
     pub group: GroupView,
     pub action: String,
@@ -616,7 +616,7 @@ async fn page(state: &AppState, actor: &Actor, view: View<'_>) -> Result<Respons
 }
 
 /// GET /admin/settings
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,

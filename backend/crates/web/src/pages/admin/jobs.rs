@@ -16,20 +16,21 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
         admin::{render_admin, url, AdminTab, ListPosition, SearchBox, QUEUE_SORTS},
         forms::reason,
         listing::{parse_opt, Pagination},
-        parse_id, see_other,
+        see_other,
         status_steps::{job_status_key, job_steps, offers_spam, Step},
     },
 };
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     /// The state the list is narrowed to.
     pub state: String,
@@ -59,13 +60,13 @@ pub struct JobRow {
 
 /// The spam confirmation open on this render.
 #[derive(Serialize)]
-pub struct Confirm {
+pub(crate) struct Confirm {
     pub requester: String,
     pub action: String,
 }
 
 #[derive(Serialize)]
-pub struct JobsPage {
+pub(crate) struct JobsPage {
     pub total: i64,
     pub rows: Vec<JobRow>,
     pub pagination: Option<Pagination>,
@@ -199,7 +200,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     pub status: String,
     /// Why (asked when marking spam), for the audit log.
     pub reason: String,
@@ -216,7 +217,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/jobs/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

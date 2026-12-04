@@ -113,7 +113,7 @@ impl PlaceUseCase {
 
     /// The centre of the ward a form chose (`w28439`), `None` when none was
     /// chosen; an unknown or turned-off ward is `location_not_found`.
-    pub async fn ward_centre(&self, area: Option<&str>) -> Result<Option<(f64, f64)>> {
+    pub(crate) async fn ward_centre(&self, area: Option<&str>) -> Result<Option<(f64, f64)>> {
         Ok(self.chosen_ward(area).await?.map(|w| (w.lat, w.lng)))
     }
 

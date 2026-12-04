@@ -12,7 +12,7 @@ use domain::{Error, ErrorCode};
 use crate::{app_state::AppState, cookies::request_cookie};
 
 /// The session cookie (httpOnly, set by `session` at sign-in and renewal).
-pub const SESSION_COOKIE: &str = "auth_token";
+pub(crate) const SESSION_COOKIE: &str = "auth_token";
 
 /// The token from `Authorization: Bearer` (a script or app calling the JSON
 /// API) or else from the session cookie `cookie` (a browser).
@@ -29,7 +29,7 @@ fn session_token<'a>(parts: &'a Parts, cookie: &str) -> Option<&'a str> {
 /// deleted or deactivated since. A token that is present but forged or
 /// expired is rejected with `invalid_token`, so a client can tell "log in
 /// again" from "not logged in".
-pub struct MaybeActor(pub Option<Actor>);
+pub(crate) struct MaybeActor(pub Option<Actor>);
 
 /// The actor already resolved for this request. A page takes `Shell` and
 /// `Viewer` (and some take both): the account and its permissions are read
@@ -60,7 +60,7 @@ impl FromRequestParts<AppState> for MaybeActor {
 /// The caller's session (the claims of its token), for ending it. Like
 /// `MaybeActor` a forged or expired token is `invalid_token`; no token at
 /// all is `authentication_required`.
-pub struct CallerSession(pub application::ports::SessionClaims);
+pub(crate) struct CallerSession(pub application::ports::SessionClaims);
 
 impl FromRequestParts<AppState> for CallerSession {
     type Rejection = Error;
@@ -77,7 +77,7 @@ impl FromRequestParts<AppState> for CallerSession {
 
 /// Who is looking at a page. Unlike `MaybeActor`, an expired or forged session
 /// cookie is simply "nobody": a stale cookie must never make a page fail.
-pub struct Viewer(pub Option<Actor>);
+pub(crate) struct Viewer(pub Option<Actor>);
 
 impl FromRequestParts<AppState> for Viewer {
     type Rejection = Error;

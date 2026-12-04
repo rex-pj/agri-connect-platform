@@ -23,19 +23,15 @@ use crate::{
         listing::parse_opt,
         see_other,
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page_status,
 };
 
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("job links: {e}")))
-}
-
 /// The form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct JobForm {
+pub(crate) struct JobForm {
     pub category_id: String,
     /// A ward found by typing its name (`w28439`); with JS only.
     pub ward: String,
@@ -66,12 +62,12 @@ impl JobForm {
 /// `?category_id=` preselects the service (from a category page).
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct NewQuery {
+pub(crate) struct NewQuery {
     pub category_id: String,
 }
 
 #[derive(Serialize)]
-pub struct JobPage {
+pub(crate) struct JobPage {
     pub categories: Vec<CategoryDto>,
     pub areas: Vec<LocationDto>,
     /// The ward the form came back with, named, so its box keeps it.
@@ -105,8 +101,8 @@ async fn render(
         ward_choice,
         form,
         errors,
-        action: url("job_post")?,
-        back_href: url("home")?,
+        action: url("job_post", &[])?,
+        back_href: url("home", &[])?,
         flash,
         name_max: REQUESTER_NAME_MAX_LEN,
     };
@@ -147,7 +143,7 @@ pub async fn create(
     let client = crate::middleware::client_ip::client_key(ip.as_deref());
     match state.usecases.job.post(form.input(client)).await {
         Ok(_) => {
-            let mut response = see_other(&url("job_new")?)?;
+            let mut response = see_other(&url("job_new", &[])?)?;
             Flash::JobPosted.set_on(&mut response);
             Ok(response)
         }

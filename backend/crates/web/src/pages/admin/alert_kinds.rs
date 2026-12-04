@@ -25,9 +25,9 @@ use crate::{
 };
 
 /// The alerts page's `?tab=` of the kinds.
-pub const TAB_KINDS: &str = "kinds";
+pub(crate) const TAB_KINDS: &str = "kinds";
 
-pub const PAGES: CodedPages = CodedPages {
+pub(crate) const PAGES: CodedPages = CodedPages {
     usecase: |state| &state.usecases.alert_kind,
     list_route: "admin_alerts",
     list_tab: TAB_KINDS,
@@ -86,7 +86,7 @@ pub async fn create(
 }
 
 /// GET /admin/alert-kinds/{id}: the kind's edit sheet on the tab.
-pub async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
+pub(crate) async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
     coded::show(&PAGES, &raw_id)
 }
 
@@ -105,7 +105,7 @@ pub async fn update(
 }
 
 /// POST /admin/alert-kinds/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

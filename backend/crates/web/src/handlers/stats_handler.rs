@@ -6,7 +6,7 @@ use crate::{
     app_state::AppState, extract::ApiQuery, middleware::auth::MaybeActor, requests::DemandQuery,
 };
 
-pub struct StatsHandler;
+pub(crate) struct StatsHandler;
 
 impl StatsHandler {
     /// GET /api/admin/stats
@@ -22,7 +22,7 @@ impl StatsHandler {
 
     /// GET /api/admin/reports/demand — `area?` a location id or `none`; the
     /// same figures as the page, small ones already hidden (`value: null`).
-    pub async fn demand_report(
+    pub(crate) async fn demand_report(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<DemandQuery>,

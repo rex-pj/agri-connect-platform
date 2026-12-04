@@ -68,7 +68,7 @@ impl AuditLogSubscriber {
     }
 }
 
-pub fn audit_action(event: &DomainEvent) -> String {
+pub(crate) fn audit_action(event: &DomainEvent) -> String {
     let entity = event.entity.as_str();
     match (&event.change, event.entity) {
         (Change::Verification { verified: true }, _) => "verify_provider".into(),

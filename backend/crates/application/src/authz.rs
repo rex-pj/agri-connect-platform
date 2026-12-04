@@ -18,14 +18,14 @@ pub struct Actor {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Disposition {
+pub(crate) enum Disposition {
     Allow,
     Unauthenticated,
     Forbidden,
 }
 
 /// The one authorization rule, pure so it can be tested without an AppState.
-pub fn authorize(actor: Option<&Actor>, key: &str) -> Disposition {
+pub(crate) fn authorize(actor: Option<&Actor>, key: &str) -> Disposition {
     match actor {
         None => Disposition::Unauthenticated,
         Some(a) if a.permissions.contains(key) => Disposition::Allow,
@@ -48,7 +48,7 @@ impl Actor {
         authorize(Some(self), key) == Disposition::Allow
     }
 
-    pub fn require(&self, key: &str) -> Result<()> {
+    pub(crate) fn require(&self, key: &str) -> Result<()> {
         match authorize(Some(self), key) {
             Disposition::Allow => Ok(()),
             Disposition::Unauthenticated => Err(Error::new(ErrorCode::AuthenticationRequired)),

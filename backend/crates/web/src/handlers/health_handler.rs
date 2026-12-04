@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::app_state::AppState;
 
-pub struct HealthHandler;
+pub(crate) struct HealthHandler;
 
 #[derive(Serialize)]
 struct Status {

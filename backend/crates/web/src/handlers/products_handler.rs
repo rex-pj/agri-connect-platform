@@ -12,7 +12,7 @@ use crate::{
     requests::ProductBrowseQuery,
 };
 
-pub struct ProductsHandler;
+pub(crate) struct ProductsHandler;
 
 impl ProductsHandler {
     /// GET /api/explore/products?category_id=&name=&page=

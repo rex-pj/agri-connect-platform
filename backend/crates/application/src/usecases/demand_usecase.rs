@@ -59,7 +59,7 @@ use crate::{
 /// Đồng Tháp's dredging nor An Giang's spraying. `focus` narrows the rows to
 /// one area; the area list still shows them all.
 #[derive(Debug, Clone, Default)]
-pub struct ReportScope {
+pub(crate) struct ReportScope {
     pub grants: Option<Vec<ReportGrant>>,
     pub focus: Option<AreaKey>,
     /// Real data only by default; the admin's report counts demo data too.
@@ -68,7 +68,7 @@ pub struct ReportScope {
 
 /// One area of a report's scope and the categories it may show there.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportGrant {
+pub(crate) struct ReportGrant {
     pub area: AreaKey,
     pub categories: Vec<i32>,
 }
@@ -322,7 +322,7 @@ fn monday_of(day: NaiveDate) -> NaiveDate {
 }
 
 /// Midnight in Vietnam at the start of `day`, as an instant.
-pub fn vn_midnight(day: NaiveDate) -> Result<DateTime<Utc>> {
+pub(crate) fn vn_midnight(day: NaiveDate) -> Result<DateTime<Utc>> {
     vn()?
         .from_local_datetime(&day.and_hms_opt(0, 0, 0).unwrap_or_default())
         .single()

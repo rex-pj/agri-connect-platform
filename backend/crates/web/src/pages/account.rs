@@ -30,15 +30,11 @@ use crate::{
         forms::{confirm_password, is_form_error, FormErrors},
         see_other,
     },
-    routes,
+    routes::url,
     session::CookiePolicy,
     shell::{home_area, Area, Link, Shell},
     views::render_page_status,
 };
-
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("account links: {e}")))
-}
 
 /// Which of the page's forms came back refused, with what was typed.
 #[derive(Default)]
@@ -51,7 +47,7 @@ enum Refused {
 }
 
 #[derive(Serialize)]
-pub struct AccountPage {
+pub(crate) struct AccountPage {
     pub me: MeResponse,
     /// The role, worded from its code.
     pub role_name: String,
@@ -77,7 +73,7 @@ pub struct AccountPage {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct PasswordForm {
+pub(crate) struct PasswordForm {
     pub current_password: String,
     pub new_password: String,
     pub password2: String,
@@ -85,13 +81,13 @@ pub struct PasswordForm {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ProfileForm {
+pub(crate) struct ProfileForm {
     pub full_name: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct EmailForm {
+pub(crate) struct EmailForm {
     pub new_email: String,
     pub current_password: String,
 }
@@ -183,19 +179,19 @@ async fn reshow(
 
 /// Back to the page (`to`: its route name), with `flash` to say what was done.
 fn done(to: &str, flash: Flash) -> Result<Response, Error> {
-    let mut response = see_other(&url(to)?)?;
+    let mut response = see_other(&url(to, &[])?)?;
     flash.set_on(&mut response);
     Ok(response)
 }
 
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let page = page(&state, &actor, Refused::None, flash.0).await?;
     let mut response = render(&state, &shell, &actor, StatusCode::OK, &page)?;
@@ -204,14 +200,14 @@ pub async fn show(
 }
 
 /// POST /account/profile — the name the account is shown by.
-pub async fn save_profile(
+pub(crate) async fn save_profile(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiForm(form): ApiForm<ProfileForm>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     match state
         .usecases
@@ -225,14 +221,14 @@ pub async fn save_profile(
 }
 
 /// POST /account/email — asks to move the account to another address.
-pub async fn change_email(
+pub(crate) async fn change_email(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiForm(form): ApiForm<EmailForm>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     match state
         .usecases
@@ -257,7 +253,7 @@ pub async fn change_password(
     ApiForm(form): ApiForm<PasswordForm>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let auth = &state.usecases.auth;
     let result = match confirm_password(&form.new_password, &form.password2, "password2") {
@@ -286,7 +282,7 @@ pub async fn end_other_sessions(
     Extension(policy): Extension<CookiePolicy>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let auth = &state.usecases.auth;
     auth.end_other_sessions(actor.user_id).await?;
@@ -302,7 +298,7 @@ pub async fn send_email_verification(
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     state
         .usecases

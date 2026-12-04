@@ -2,21 +2,21 @@
 //! rendering. Handlers only marshal HTTP; business rules live in use cases.
 
 pub mod app_state;
-pub mod constants;
-pub mod cookies;
+pub(crate) mod constants;
+pub(crate) mod cookies;
 pub mod error_response;
-pub mod extract;
+pub(crate) mod extract;
 pub mod features;
-pub mod handlers;
-pub mod labels;
+pub(crate) mod handlers;
+pub(crate) mod labels;
 pub mod locale;
-pub mod middleware;
-pub mod pages;
-pub mod requests;
+pub(crate) mod middleware;
+pub(crate) mod pages;
+pub(crate) mod requests;
 pub mod routes;
 pub mod routings;
-pub mod session;
-pub mod shell;
+pub(crate) mod session;
+pub(crate) mod shell;
 pub mod slug;
 pub mod startup;
 pub mod views;

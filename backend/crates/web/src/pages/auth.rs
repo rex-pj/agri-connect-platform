@@ -22,14 +22,11 @@ use crate::{
         see_other,
     },
     routes,
+    routes::url,
     session::CookiePolicy,
     shell::{home_area_href, Shell, SupportLines},
     views::{render_page, render_page_status},
 };
-
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("auth links: {e}")))
-}
 
 /// Auth pages have no app frame; the shell only carries the path.
 fn bare_shell(state: &AppState, path: &str) -> Shell {
@@ -37,7 +34,7 @@ fn bare_shell(state: &AppState, path: &str) -> Shell {
 }
 
 /// Where a signed-in visitor belongs: the same "my area" as the last tab.
-pub fn landing(actor: Option<&Actor>) -> String {
+pub(crate) fn landing(actor: Option<&Actor>) -> String {
     home_area_href(actor)
 }
 
@@ -84,13 +81,13 @@ fn reshow<T: Serialize>(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct LoginForm {
+pub(crate) struct LoginForm {
     pub email: String,
     pub password: String,
 }
 
 #[derive(Serialize)]
-pub struct LoginPage {
+pub(crate) struct LoginPage {
     pub email: String,
     pub errors: FormErrors,
     /// Too many wrong passwords: the lockout panel replaces the form.
@@ -101,7 +98,7 @@ pub struct LoginPage {
     pub registration_open: bool,
 }
 
-pub async fn login_page(
+pub(crate) async fn login_page(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -110,7 +107,7 @@ pub async fn login_page(
         return see_other(&landing(viewer.as_ref()));
     }
     if state.usecases.auth.needs_first_admin().await? {
-        return see_other(&url("setup")?);
+        return see_other(&url("setup", &[])?);
     }
     let registration_open = state.usecases.settings.current().await?.registration_open();
     let page = LoginPage {
@@ -122,7 +119,7 @@ pub async fn login_page(
     };
     let mut response = render_page(
         &state,
-        &bare_shell(&state, &url("login")?),
+        &bare_shell(&state, &url("login", &[])?),
         "pages/login.html",
         &page,
     )?;
@@ -147,15 +144,19 @@ pub async fn login(
         Err(err) => {
             let locked = err.code() == ErrorCode::AccountLocked;
             let registration_open = state.usecases.settings.current().await?.registration_open();
-            reshow(&state, &url("login")?, err, "pages/login.html", |errors| {
-                LoginPage {
+            reshow(
+                &state,
+                &url("login", &[])?,
+                err,
+                "pages/login.html",
+                |errors| LoginPage {
                     email: form.email,
                     errors,
                     locked,
                     reset: false,
                     registration_open,
-                }
-            })
+                },
+            )
         }
     }
 }
@@ -164,7 +165,7 @@ pub async fn login(
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct RegisterForm {
+pub(crate) struct RegisterForm {
     pub business_name: String,
     pub business_phone: String,
     pub full_name: String,
@@ -178,7 +179,7 @@ pub struct RegisterForm {
 }
 
 #[derive(Serialize)]
-pub struct RegisterPage {
+pub(crate) struct RegisterPage {
     pub values: RegisterForm,
     pub errors: FormErrors,
     /// Sign-ups are open; closed, the form is replaced by a notice.
@@ -199,8 +200,7 @@ async fn consent_links(state: &AppState) -> Result<Vec<InfoLink>, Error> {
         .filter(|p| SIGNUP_CONSENT.contains(&p.code.as_str()))
     {
         links.push(InfoLink {
-            href: routes::url("info_page", &[("code", &page.code)])
-                .map_err(|e| Error::internal(format!("auth links: {e}")))?,
+            href: routes::url("info_page", &[("code", &page.code)])?,
             title: page.title,
             icon: page.icon,
             preview: page.preview,
@@ -209,7 +209,7 @@ async fn consent_links(state: &AppState) -> Result<Vec<InfoLink>, Error> {
     Ok(links)
 }
 
-pub async fn register_page(
+pub(crate) async fn register_page(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
@@ -226,7 +226,7 @@ pub async fn register_page(
     };
     render_page(
         &state,
-        &bare_shell(&state, &url("register")?),
+        &bare_shell(&state, &url("register", &[])?),
         "pages/register.html",
         &page,
     )
@@ -264,7 +264,7 @@ pub async fn register(
             let consent = consent_links(&state).await?;
             reshow(
                 &state,
-                &url("register")?,
+                &url("register", &[])?,
                 err,
                 "pages/register.html",
                 |errors| RegisterPage {
@@ -283,21 +283,21 @@ pub async fn register(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ForgotForm {
+pub(crate) struct ForgotForm {
     pub email: String,
 }
 
 #[derive(Serialize)]
-pub struct ForgotPage {
+pub(crate) struct ForgotPage {
     /// The request went through: "check your inbox", whether or not the
     /// address exists (anything else would reveal who has an account).
     pub sent: bool,
 }
 
-pub async fn forgot_page(State(state): State<AppState>) -> Result<Response, Error> {
+pub(crate) async fn forgot_page(State(state): State<AppState>) -> Result<Response, Error> {
     render_page(
         &state,
-        &bare_shell(&state, &url("forgot_password")?),
+        &bare_shell(&state, &url("forgot_password", &[])?),
         "pages/forgot_password.html",
         &ForgotPage { sent: false },
     )
@@ -310,7 +310,7 @@ pub async fn forgot(
     state.usecases.auth.forgot_password(form.email).await?;
     render_page(
         &state,
-        &bare_shell(&state, &url("forgot_password")?),
+        &bare_shell(&state, &url("forgot_password", &[])?),
         "pages/forgot_password.html",
         &ForgotPage { sent: true },
     )
@@ -320,27 +320,27 @@ pub async fn forgot(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ResetQuery {
+pub(crate) struct ResetQuery {
     pub token: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ResetForm {
+pub(crate) struct ResetForm {
     pub token: String,
     pub new_password: String,
     pub password2: String,
 }
 
 #[derive(Serialize)]
-pub struct ResetPage {
+pub(crate) struct ResetPage {
     pub token: String,
     /// No token, or one that is expired or already used.
     pub invalid: bool,
     pub errors: FormErrors,
 }
 
-pub async fn reset_page(
+pub(crate) async fn reset_page(
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ResetQuery>,
 ) -> Result<Response, Error> {
@@ -352,7 +352,7 @@ pub async fn reset_page(
     };
     render_page(
         &state,
-        &bare_shell(&state, &url("reset_password")?),
+        &bare_shell(&state, &url("reset_password", &[])?),
         "pages/reset_password.html",
         &page,
     )
@@ -362,12 +362,12 @@ pub async fn reset_page(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct VerifyEmailForm {
+pub(crate) struct VerifyEmailForm {
     pub token: String,
 }
 
 #[derive(Default, Serialize)]
-pub struct VerifyEmailPage {
+pub(crate) struct VerifyEmailPage {
     pub token: String,
     /// No token, or one that is unknown, already used or run out.
     pub invalid: bool,
@@ -386,7 +386,7 @@ fn verify_email_view(
 ) -> Result<Response, Error> {
     render_page_status(
         state,
-        &bare_shell(state, &url("verify_email")?),
+        &bare_shell(state, &url("verify_email", &[])?),
         status,
         "pages/verify_email.html",
         page,
@@ -395,7 +395,7 @@ fn verify_email_view(
 
 /// GET /verify-email?token=… — the link from the email. It only shows the
 /// button: opening a link (a mail scanner does it too) confirms nothing.
-pub async fn verify_email_page(
+pub(crate) async fn verify_email_page(
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<VerifyEmailForm>,
 ) -> Result<Response, Error> {
@@ -460,7 +460,7 @@ pub async fn reset(
     };
     match result {
         Ok(()) => {
-            let mut response = see_other(&url("login")?)?;
+            let mut response = see_other(&url("login", &[])?)?;
             Flash::PasswordReset.set_on(&mut response);
             Ok(response)
         }
@@ -468,7 +468,7 @@ pub async fn reset(
             let invalid = err.code() == ErrorCode::ResetTokenInvalid;
             reshow(
                 &state,
-                &url("reset_password")?,
+                &url("reset_password", &[])?,
                 err,
                 "pages/reset_password.html",
                 |errors| ResetPage {

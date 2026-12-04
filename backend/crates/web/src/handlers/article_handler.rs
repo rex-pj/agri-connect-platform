@@ -11,13 +11,13 @@ use serde::Deserialize;
 
 use crate::{
     app_state::AppState,
+    extract::parse_id,
     extract::{ApiPath, ApiQuery},
-    pages::parse_id,
 };
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ArticlesQuery {
+pub(crate) struct ArticlesQuery {
     /// `news` or `guide`; none: both.
     pub kind: String,
     /// A sector's and every sector's.
@@ -27,7 +27,7 @@ pub struct ArticlesQuery {
     pub page: Option<i64>,
 }
 
-pub struct ArticleHandler;
+pub(crate) struct ArticleHandler;
 
 impl ArticleHandler {
     /// GET /api/explore/articles

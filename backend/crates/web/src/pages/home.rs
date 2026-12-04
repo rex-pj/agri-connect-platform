@@ -28,20 +28,19 @@ use crate::{
         HOME_TILES_PHONE, HOME_TILES_WIDE,
     },
     labels::{alert_reach, SECTOR_ICON_DEFAULT},
+    middleware::phones::{capped, Phones},
     pages::{
         articles::{cards, ArticleCard},
-        cards::{
-            capped, fold_of, folded_count, rated_services, tile, CategoryTile, Phones, ServiceCard,
-        },
+        cards::{fold_of, folded_count, rated_services, tile, CategoryTile, ServiceCard},
         prices::{remembered_area, PriceLine},
     },
-    routes,
+    routes::url,
     shell::{Link, ProviderCta, Shell},
     views::render_page,
 };
 
 #[derive(Serialize)]
-pub struct HomePage {
+pub(crate) struct HomePage {
     /// The alerts in force, every sector's, first on the page.
     pub alerts: Vec<AlertCard>,
     /// The category shortcuts: a row per errand (hire, buy), each named.
@@ -69,7 +68,7 @@ pub struct HomePage {
 /// One row of category tiles and what it is for ("Thuê làm", "Mua vật tư"),
 /// folded to one line until its "+N" toggle opens it.
 #[derive(Serialize)]
-pub struct TileRow {
+pub(crate) struct TileRow {
     pub title: String,
     /// `service` / `product`: the tiles' kind, and the toggle's id.
     pub kind: &'static str,
@@ -84,7 +83,7 @@ pub struct TileRow {
 
 /// An alert in force, as the home page shows it.
 #[derive(Serialize)]
-pub struct AlertCard {
+pub(crate) struct AlertCard {
     pub icon: String,
     pub title: String,
     pub body: String,
@@ -92,10 +91,6 @@ pub struct AlertCard {
     pub reach: String,
     /// Its last day.
     pub until: chrono::NaiveDate,
-}
-
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("home links: {e}")))
 }
 
 /// Every category of `kind` as a row (`title`), each tile linking to its
@@ -137,7 +132,7 @@ fn category_row(
     }))
 }
 
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     headers: HeaderMap,

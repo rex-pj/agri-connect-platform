@@ -18,21 +18,17 @@ use crate::{
         forms::{confirm_password, is_form_error, FormErrors},
         see_other,
     },
-    routes,
+    routes::url,
     session::CookiePolicy,
     shell::Shell,
     views::{render_page, render_page_status},
 };
 
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("setup links: {e}")))
-}
-
 // ── First admin ───────────────────────────────────────────────────────────────
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct SetupForm {
+pub(crate) struct SetupForm {
     pub full_name: String,
     pub email: String,
     #[serde(skip_serializing)]
@@ -47,16 +43,16 @@ pub struct SetupForm {
 }
 
 #[derive(Serialize)]
-pub struct SetupPage {
+pub(crate) struct SetupPage {
     pub values: SetupForm,
     pub errors: FormErrors,
     /// The server has a SETUP_TOKEN: the form asks for it.
     pub token_required: bool,
 }
 
-pub async fn setup_page(State(state): State<AppState>) -> Result<Response, Error> {
+pub(crate) async fn setup_page(State(state): State<AppState>) -> Result<Response, Error> {
     if !state.usecases.auth.needs_first_admin().await? {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     }
     let page = SetupPage {
         values: SetupForm::default(),
@@ -65,7 +61,7 @@ pub async fn setup_page(State(state): State<AppState>) -> Result<Response, Error
     };
     render_page(
         &state,
-        &Shell::without_session(state.locale(), &url("setup")?, None),
+        &Shell::without_session(state.locale(), &url("setup", &[])?, None),
         "pages/setup.html",
         &page,
     )
@@ -94,7 +90,7 @@ pub async fn setup(
         Ok(login) => login,
         // Someone finished setup first: there is nothing left to set up.
         Err(err) if err.code() == ErrorCode::AdminAlreadyExists => {
-            return see_other(&url("login")?)
+            return see_other(&url("login", &[])?)
         }
         Err(err) if is_form_error(&err) => {
             let errors = FormErrors::from_error(&state, &err);
@@ -105,7 +101,7 @@ pub async fn setup(
             };
             return render_page_status(
                 &state,
-                &Shell::without_session(state.locale(), &url("setup")?, None),
+                &Shell::without_session(state.locale(), &url("setup", &[])?, None),
                 err.kind().status(),
                 "pages/setup.html",
                 &page,
@@ -134,7 +130,7 @@ pub async fn setup(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct SeedForm {
+pub(crate) struct SeedForm {
     /// "load" or "remove".
     pub action: String,
     /// The remove confirmation checkbox.
@@ -142,7 +138,7 @@ pub struct SeedForm {
 }
 
 #[derive(Serialize)]
-pub struct SeedPage {
+pub(crate) struct SeedPage {
     pub status: SetupStatusDto,
     pub errors: FormErrors,
     pub flash: Option<Flash>,
@@ -163,7 +159,7 @@ async fn seed_page(
     render_admin(
         state,
         actor,
-        &url("setup_seed")?,
+        &url("setup_seed", &[])?,
         status,
         "pages/setup_seed.html",
         &page,
@@ -176,7 +172,7 @@ pub async fn seed(
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let mut response = seed_page(
         &state,
@@ -190,13 +186,13 @@ pub async fn seed(
     Ok(response)
 }
 
-pub async fn seed_action(
+pub(crate) async fn seed_action(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiForm(form): ApiForm<SeedForm>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let setup = &state.usecases.setup;
     let result = match form.action.as_str() {
@@ -216,7 +212,7 @@ pub async fn seed_action(
     };
     match result {
         Ok(flash) => {
-            let mut response = see_other(&url("setup_seed")?)?;
+            let mut response = see_other(&url("setup_seed", &[])?)?;
             flash.set_on(&mut response);
             Ok(response)
         }

@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
@@ -31,14 +32,14 @@ use crate::{
         },
         forms::reason,
         listing::{parse_opt, Pagination},
-        parse_id, requester_label, see_other,
+        requester_label, see_other,
         status_steps::{inquiry_status_key, inquiry_steps, offers_spam, Step},
     },
 };
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     pub provider_id: String,
     /// The status the list is narrowed to.
@@ -70,13 +71,13 @@ pub struct InquiryRow {
 
 /// The spam confirmation open on this render.
 #[derive(Serialize)]
-pub struct Confirm {
+pub(crate) struct Confirm {
     pub requester: String,
     pub action: String,
 }
 
 #[derive(Serialize)]
-pub struct InquiriesPage {
+pub(crate) struct InquiriesPage {
     pub total: i64,
     pub rows: Vec<InquiryRow>,
     pub pagination: Option<Pagination>,
@@ -219,7 +220,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     pub status: String,
     /// Why (asked when marking spam), for the audit log.
     pub reason: String,
@@ -237,7 +238,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/inquiries/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

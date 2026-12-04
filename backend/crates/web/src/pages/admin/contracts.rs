@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
@@ -34,7 +35,7 @@ use crate::{
         },
         forms::{reason, FormErrors},
         listing::with_query,
-        parse_id, see_other,
+        see_other,
     },
 };
 
@@ -58,7 +59,7 @@ const DELETE_SHEET: &str = "xoa-hop-dong";
 /// The page's query: its part, and the words of the sponsor search.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ContractQuery {
+pub(crate) struct ContractQuery {
     pub tab: String,
     pub q: String,
 }
@@ -71,7 +72,7 @@ impl ContractQuery {
 
 /// A sponsored shop, with its "stop" confirmation's form.
 #[derive(Serialize)]
-pub struct SponsoredRow {
+pub(crate) struct SponsoredRow {
     pub provider: NamedDto,
     pub remove_action: String,
     /// It has moved out of the contract's area since it was sponsored.
@@ -79,7 +80,7 @@ pub struct SponsoredRow {
 }
 
 #[derive(Serialize)]
-pub struct ContractPage {
+pub(crate) struct ContractPage {
     pub partner: PartnerDto,
     pub contract: ContractDto,
     /// Its area, its partner, and deleting it in the menu.
@@ -109,10 +110,10 @@ pub struct ContractPage {
 
 /// The contract's page address.
 fn contract_href(id: i32, cid: i32) -> Result<String, Error> {
-    url(
+    Ok(url(
         "admin_partner_contract",
         &[("id", &id.to_string()), ("cid", &cid.to_string())],
-    )
+    )?)
 }
 
 /// 303 to the contract's page, on `tab`, the sponsor search kept.
@@ -333,7 +334,7 @@ async fn refused(
 }
 
 /// GET /admin/partners/{id}/contracts/{cid} (`?tab=`, `?q=`)
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -416,7 +417,7 @@ pub async fn delete(
 /// way back).
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct SponsorForm {
+pub(crate) struct SponsorForm {
     pub business_id: String,
     pub q: String,
 }

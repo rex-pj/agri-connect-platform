@@ -10,7 +10,7 @@ use axum::{
 use serde::Serialize;
 
 /// The value of cookie `name`, if present and non-empty.
-pub fn request_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(crate) fn request_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
         .iter()
@@ -31,7 +31,7 @@ const FLASH_MAX_AGE_SECS: u32 = 60;
 /// values; the page template branches on the serialized name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Flash {
+pub(crate) enum Flash {
     ContactSent,
     PasswordReset,
     DemoLoaded,
@@ -328,7 +328,7 @@ impl Flash {
 
     /// Adds the cookie to a redirect. Not `Secure`: it carries no secret, and
     /// it must also work on plain-HTTP development servers.
-    pub fn set_on(self, response: &mut Response) {
+    pub(crate) fn set_on(self, response: &mut Response) {
         let cookie = format!(
             "{FLASH_COOKIE}={}; Path=/; Max-Age={FLASH_MAX_AGE_SECS}; HttpOnly; SameSite=Lax",
             self.as_str()
@@ -341,10 +341,10 @@ impl Flash {
 
 /// The flash left for this request, if any. Call `clear_on` on the page's
 /// response so it shows once.
-pub struct TakeFlash(pub Option<Flash>);
+pub(crate) struct TakeFlash(pub Option<Flash>);
 
 impl TakeFlash {
-    pub fn clear_on(&self, response: &mut Response) {
+    pub(crate) fn clear_on(&self, response: &mut Response) {
         if self.0.is_some() {
             response.headers_mut().append(
                 header::SET_COOKIE,

@@ -14,16 +14,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use domain::{Error, ErrorCode};
-use infrastructure::rate_limiter::InProcessRateLimiter;
 
-use crate::{
-    constants::{
-        AUTH_RATE_LIMIT_PER_MIN, MAP_TILE_RATE_LIMIT_PER_MIN, MEMBER_WRITE_RATE_LIMIT_PER_MIN,
-        PUBLIC_SEARCH_RATE_LIMIT_PER_MIN, PUBLIC_WRITE_RATE_LIMIT_PER_MIN,
-        RATE_LIMIT_IPV6_PREFIX_BITS, UPLOAD_RATE_LIMIT_PER_MIN,
-    },
-    middleware::client_ip::ClientIp,
-};
+use crate::{constants::RATE_LIMIT_IPV6_PREFIX_BITS, middleware::client_ip::ClientIp};
 
 /// One budget per router area, so a burst of admin edits never eats into the
 /// login budget and vice versa.
@@ -44,25 +36,6 @@ pub struct Limiters {
 }
 
 impl Limiters {
-    pub fn in_process() -> Self {
-        Self {
-            auth: Arc::new(InProcessRateLimiter::per_minute(AUTH_RATE_LIMIT_PER_MIN)),
-            public_write: Arc::new(InProcessRateLimiter::per_minute(
-                PUBLIC_WRITE_RATE_LIMIT_PER_MIN,
-            )),
-            public_search: Arc::new(InProcessRateLimiter::per_minute(
-                PUBLIC_SEARCH_RATE_LIMIT_PER_MIN,
-            )),
-            member_write: Arc::new(InProcessRateLimiter::per_minute(
-                MEMBER_WRITE_RATE_LIMIT_PER_MIN,
-            )),
-            map_tiles: Arc::new(InProcessRateLimiter::per_minute(
-                MAP_TILE_RATE_LIMIT_PER_MIN,
-            )),
-            upload: Arc::new(InProcessRateLimiter::per_minute(UPLOAD_RATE_LIMIT_PER_MIN)),
-        }
-    }
-
     pub fn forget_idle(&self) {
         self.auth.forget_idle();
         self.public_write.forget_idle();
@@ -75,7 +48,7 @@ impl Limiters {
 
 /// Whose budget a request from `ip` counts against: the address itself for
 /// IPv4 (also when written as an IPv4-mapped IPv6 address), the /64 for IPv6.
-pub fn budget_key(ip: IpAddr) -> IpAddr {
+pub(crate) fn budget_key(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
         IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
@@ -87,13 +60,13 @@ pub fn budget_key(ip: IpAddr) -> IpAddr {
 
 /// The first `bits` bits of an IPv6 address, the rest zero: its network of
 /// that size.
-pub fn ipv6_prefix(v6: Ipv6Addr, bits: u32) -> Ipv6Addr {
+pub(crate) fn ipv6_prefix(v6: Ipv6Addr, bits: u32) -> Ipv6Addr {
     let mask = u128::MAX << (u128::BITS - bits.min(u128::BITS));
     Ipv6Addr::from(u128::from(v6) & mask)
 }
 
 #[derive(Clone, Copy)]
-pub enum Scope {
+pub(crate) enum Scope {
     AllRequests,
     /// Reads are free: browsing an admin list must never be throttled.
     WritesOnly,
@@ -102,7 +75,7 @@ pub enum Scope {
 /// Keys on the client resolved by `client_ip::resolve`; without it (a router
 /// built without that layer) the request is refused rather than counted
 /// against a shared fallback key.
-pub async fn enforce(
+pub(crate) async fn enforce(
     limiter: Arc<dyn RateLimiter>,
     scope: Scope,
     req: Request,

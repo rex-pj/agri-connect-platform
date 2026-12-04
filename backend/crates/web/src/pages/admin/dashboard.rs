@@ -33,7 +33,7 @@ use crate::{
 };
 
 #[derive(Serialize)]
-pub struct StatCard {
+pub(crate) struct StatCard {
     pub label: String,
     pub value: i64,
     /// An amount of đồng: shown with the `vnd` filter.
@@ -55,7 +55,7 @@ pub struct StatCard {
 /// the words after it, and its way (`up`, `down`, `flat`: the sign, the
 /// arrow and the `stat-card__change--<way>` class).
 #[derive(Serialize)]
-pub struct CardChange {
+pub(crate) struct CardChange {
     pub delta: Option<i64>,
     pub text: String,
     pub way: &'static str,
@@ -97,7 +97,7 @@ fn percent(part: i64, whole: i64) -> Option<i64> {
 
 /// A titled row of cards, as the admin menu groups its pages.
 #[derive(Serialize)]
-pub struct StatGroup {
+pub(crate) struct StatGroup {
     pub title: String,
     pub cards: Vec<StatCard>,
 }
@@ -187,7 +187,7 @@ fn calls_card(locale: &Locale, actor: &Actor, s: &AdminStatsDto) -> StatCard {
 /// One report week of the dashboard's table: "02/11 – 08/11", its leads and
 /// its searches, hidden like the report hides them.
 #[derive(Serialize)]
-pub struct WeekRow {
+pub(crate) struct WeekRow {
     pub starts_on: chrono::NaiveDate,
     pub ends_on: chrono::NaiveDate,
     pub leads: Figure,
@@ -272,7 +272,7 @@ fn near_areas(report: &DemandReportDto) -> Vec<DemandAreaDto> {
 }
 
 #[derive(Serialize)]
-pub struct DashboardPage {
+pub(crate) struct DashboardPage {
     pub groups: Vec<StatGroup>,
     /// The report weeks' leads (with `report.demand.read`), newest first.
     pub weeks: Vec<WeekRow>,
@@ -295,7 +295,7 @@ pub struct DashboardPage {
 }
 
 #[derive(Serialize)]
-pub struct FeaturesClosed {
+pub(crate) struct FeaturesClosed {
     pub count: usize,
     pub href: String,
 }
@@ -311,7 +311,7 @@ pub async fn index(Viewer(viewer): Viewer) -> Result<Response, Error> {
 }
 
 /// GET /admin/dashboard
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
 ) -> Result<Response, Error> {

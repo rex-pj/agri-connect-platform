@@ -6,40 +6,42 @@
 //!
 //! Plain GET forms and links, like the product lists.
 
-use crate::{middleware::client_ip::ClientIp, pages::visitor};
+use crate::{
+    app_state::AppState,
+    constants::{km, EXPLORE_DEFAULT_RADIUS_M},
+    extract::parse_id,
+    extract::{ApiPath, ApiQuery},
+    locale::Locale,
+    middleware::client_ip::ClientIp,
+    middleware::phones::Phones,
+    pages::listing::borrowed,
+    pages::visitor,
+    pages::{
+        cards::{rated_services, ServiceCard},
+        listing::Tab,
+        listing::TabLink,
+        listing::{
+            category_sub, chips, find_category, in_sector, parse_opt, past_the_end,
+            redirect_to_canonical, sector_links, typed_sector, with_query, FilterForm, Pagination,
+            SectorLink, SortChip,
+        },
+    },
+    routes::url,
+    shell::{SectorChoice, Shell},
+    views::render_page,
+};
 use application::{
-    inputs::{BrowseParams, SearchInput, SearchPlace, Visitor},
+    inputs::{list_sector, BrowseParams, SearchInput, SearchPlace, Visitor},
     outputs::CategoryDto,
 };
 use axum::{extract::State, response::Response, Extension};
 use domain::{constants::CATEGORY_TYPE_SERVICE, models::business::ProviderSort, Error, ErrorCode};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    app_state::AppState,
-    constants::{km, EXPLORE_DEFAULT_RADIUS_M},
-    extract::{ApiPath, ApiQuery},
-    locale::Locale,
-    pages::{
-        cards::{rated_services, Phones, ServiceCard},
-        explore::TAB_PROVIDERS,
-        listing::{
-            category_sub, chips, find_category, in_sector, list_sector, parse_opt, past_the_end,
-            redirect_to_canonical, sector_links, typed_sector, with_query, FilterForm, Pagination,
-            SectorLink, SortChip,
-        },
-        parse_id,
-        search::TabLink,
-    },
-    routes,
-    shell::{SectorChoice, Shell},
-    views::render_page,
-};
-
 /// Everything as text: a hand-edited URL must give a page, not a 400.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub q: String,
     pub service_id: String,
     pub sort: String,
@@ -124,7 +126,7 @@ impl ListState {
 
     /// The links that narrow a typed search at `path` to one sector; none
     /// without words (the page then shows the visitor's switch).
-    pub fn sector_links(&self, sectors: &[SectorChoice], path: &str) -> Vec<SectorLink> {
+    pub(crate) fn sector_links(&self, sectors: &[SectorChoice], path: &str) -> Vec<SectorLink> {
         if self.search.is_empty() {
             return Vec::new();
         }
@@ -192,7 +194,7 @@ pub(super) const VIEW_PROVIDERS: &str = "providers";
 pub(super) fn near_me_href(view: &str, service_id: Option<i32>) -> Result<String, Error> {
     let id = service_id.map(|id| id.to_string()).unwrap_or_default();
     let tab = if view == VIEW_PROVIDERS {
-        TAB_PROVIDERS
+        Tab::Providers.as_str()
     } else {
         ""
     };
@@ -229,11 +231,6 @@ pub(super) fn view_tabs(
     .collect()
 }
 
-/// Borrowed pairs for `with_query` and friends.
-pub(super) fn borrowed<'a>(pairs: &'a [(&'static str, String)]) -> Vec<(&'static str, &'a str)> {
-    pairs.iter().map(|(k, v)| (*k, v.as_str())).collect()
-}
-
 fn sort_label(sort: ProviderSort) -> &'static str {
     match sort {
         ProviderSort::VerifiedFirst => "sort.verified_first",
@@ -243,7 +240,7 @@ fn sort_label(sort: ProviderSort) -> &'static str {
 }
 
 #[derive(Serialize)]
-pub struct ServicesPage {
+pub(crate) struct ServicesPage {
     pub title: String,
     pub icon: String,
     pub sub: String,
@@ -263,10 +260,6 @@ pub struct ServicesPage {
     pub tabs: Vec<TabLink>,
     /// The near-me banner's link (`near_me_href`).
     pub near_href: String,
-}
-
-pub(super) fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("services links: {e}")))
 }
 
 /// GET /services

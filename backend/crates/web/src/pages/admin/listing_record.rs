@@ -13,7 +13,7 @@ use crate::{
 
 /// What a kind of listing is called on its page: locale keys and the ids of
 /// its confirmation sheets.
-pub struct ListingWords {
+pub(crate) struct ListingWords {
     pub icon: &'static str,
     pub hide: &'static str,
     pub hide_title: &'static str,
@@ -25,7 +25,7 @@ pub struct ListingWords {
     pub delete_sheet: &'static str,
 }
 
-pub const SERVICE_WORDS: ListingWords = ListingWords {
+pub(crate) const SERVICE_WORDS: ListingWords = ListingWords {
     icon: "fa-screwdriver-wrench",
     hide: "admin.hide_service",
     hide_title: "admin.hide_service_title",
@@ -37,7 +37,7 @@ pub const SERVICE_WORDS: ListingWords = ListingWords {
     delete_sheet: "xoa-dich-vu",
 };
 
-pub const PRODUCT_WORDS: ListingWords = ListingWords {
+pub(crate) const PRODUCT_WORDS: ListingWords = ListingWords {
     icon: "fa-box-open",
     hide: "admin.hide_product",
     hide_title: "admin.hide_product_title",
@@ -53,7 +53,7 @@ pub const PRODUCT_WORDS: ListingWords = ListingWords {
 const PHOTO_SHEET: &str = "go-anh";
 
 /// One listing as its header needs it.
-pub struct ListingState<'a> {
+pub(crate) struct ListingState<'a> {
     pub name: &'a str,
     pub is_active: bool,
     pub image_file_id: Option<Uuid>,
@@ -70,7 +70,7 @@ pub struct ListingState<'a> {
 /// one button for a shown listing (the public page beside it); showing it
 /// again is a one-button form. The menu holds the photo (view, remove) and
 /// the deletion, last.
-pub fn listing_controls(
+pub(crate) fn listing_controls(
     state: &AppState,
     words: &ListingWords,
     l: ListingState<'_>,

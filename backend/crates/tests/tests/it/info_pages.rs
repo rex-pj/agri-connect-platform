@@ -332,7 +332,7 @@ async fn the_footer_lists_the_pages_put_there_and_who_runs_the_platform() {
             "/admin/settings",
             &[
                 ("group", "legal"),
-                ("legal.company_name", "Công ty TNHH Qhortus"),
+                ("legal.company_name", "Công ty TNHH Việc Vườn"),
                 ("legal.tax_code", "0312345678"),
                 ("legal.address", "Phường 1, Đồng Tháp"),
                 ("legal.representative", ""),
@@ -345,7 +345,7 @@ async fn the_footer_lists_the_pages_put_there_and_who_runs_the_platform() {
     .await;
     assert_eq!(res.status(), StatusCode::SEE_OTHER);
     let home = html_of(&e, "/", None).await;
-    assert!(home.contains("Công ty TNHH Qhortus"));
+    assert!(home.contains("Công ty TNHH Việc Vườn"));
     assert!(home.contains("Mã số thuế: 0312345678"));
     assert!(home.contains(r#"href="https://online.gov.vn/Home/WebDetails/1""#));
     assert!(

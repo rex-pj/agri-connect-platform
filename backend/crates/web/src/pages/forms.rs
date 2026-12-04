@@ -9,7 +9,7 @@ use serde::Serialize;
 use crate::{app_state::AppState, error_response::error_body};
 
 #[derive(Debug, Default, Serialize)]
-pub struct FormErrors {
+pub(crate) struct FormErrors {
     /// Field name → message, shown under that field.
     pub fields: BTreeMap<&'static str, String>,
     /// Shown above the fields.
@@ -19,7 +19,7 @@ pub struct FormErrors {
 impl FormErrors {
     /// The localised texts of `err`: its message, and the first message of
     /// each field it names.
-    pub fn from_error(state: &AppState, err: &Error) -> Self {
+    pub(crate) fn from_error(state: &AppState, err: &Error) -> Self {
         let body = error_body(state, err);
         Self {
             fields: body
@@ -36,7 +36,7 @@ impl FormErrors {
     /// `err` shown under `field` rather than above the form: for a refusal
     /// that is about one box but is not a rule of the form (a photo that is
     /// too big or not an image).
-    pub fn on_field(state: &AppState, err: &Error, field: &'static str) -> Self {
+    pub(crate) fn on_field(state: &AppState, err: &Error, field: &'static str) -> Self {
         let body = error_body(state, err);
         Self {
             fields: BTreeMap::from([(field, body.message)]),
@@ -48,7 +48,7 @@ impl FormErrors {
 /// A form error the visitor can fix by editing the form (a 4xx that is not
 /// about the session): the page is re-shown with it rather than replaced by
 /// the error page.
-pub fn is_form_error(err: &Error) -> bool {
+pub(crate) fn is_form_error(err: &Error) -> bool {
     matches!(
         err.kind(),
         ErrorKind::BadRequest
@@ -61,7 +61,7 @@ pub fn is_form_error(err: &Error) -> bool {
 
 /// The "type it again" box must match. Checked before the use case runs, so
 /// a typo never creates an account.
-pub fn confirm_password(
+pub(crate) fn confirm_password(
     password: &str,
     confirmation: &str,
     field: &'static str,
@@ -78,7 +78,7 @@ pub fn reason(raw: &str) -> Option<String> {
 
 /// A whole-number box: blank is the type's default (0), anything else must
 /// parse, or it is a field error on `field`.
-pub fn whole_number<T: std::str::FromStr + Default>(
+pub(crate) fn whole_number<T: std::str::FromStr + Default>(
     raw: &str,
     field: &'static str,
 ) -> Result<T, Error> {
@@ -93,7 +93,7 @@ pub fn whole_number<T: std::str::FromStr + Default>(
 /// A price box in đồng: blank is no price. Dots, commas and spaces are
 /// thousands separators ("500.000"), since đồng have no decimals; anything
 /// else that is not a whole number is a field error on `field`.
-pub fn vnd_amount(raw: &str, field: &'static str) -> Result<Option<i64>, Error> {
+pub(crate) fn vnd_amount(raw: &str, field: &'static str) -> Result<Option<i64>, Error> {
     let digits: String = raw
         .chars()
         .filter(|c| !matches!(c, '.' | ',' | ' '))
@@ -108,7 +108,7 @@ pub fn vnd_amount(raw: &str, field: &'static str) -> Result<Option<i64>, Error> 
 }
 
 /// An optional coordinate box: blank is none, anything else as `coordinate`.
-pub fn optional_coordinate(raw: &str) -> Option<f64> {
+pub(crate) fn optional_coordinate(raw: &str) -> Option<f64> {
     (!raw.trim().is_empty()).then(|| coordinate(raw))
 }
 
@@ -123,7 +123,7 @@ pub fn coordinate(raw: &str) -> f64 {
 /// What a point box holds: nothing, a point (latitude, longitude), or text
 /// that is neither (a short link, a place name).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum TypedPoint {
+pub(crate) enum TypedPoint {
     Empty,
     Point(f64, f64),
     Unreadable,
@@ -136,7 +136,7 @@ pub enum TypedPoint {
 /// `?ll=`. A pair whose first number cannot be a latitude was written the
 /// other way round and is turned. A short link (maps.app.goo.gl) holds no
 /// point: it is unreadable. `static/js/app.js` `typedPoint` reads the same.
-pub fn typed_point(raw: &str) -> TypedPoint {
+pub(crate) fn typed_point(raw: &str) -> TypedPoint {
     let text = raw.trim();
     if text.is_empty() {
         return TypedPoint::Empty;

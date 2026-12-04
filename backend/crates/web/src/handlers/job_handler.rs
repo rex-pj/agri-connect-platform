@@ -13,7 +13,7 @@ use crate::{
     requests::{AdminListQuery, JobRequest, JobStatusRequest, PageQuery},
 };
 
-pub struct JobHandler;
+pub(crate) struct JobHandler;
 
 impl JobHandler {
     /// POST /api/explore/jobs — `{category_id, location_id?, lat?, lng?,

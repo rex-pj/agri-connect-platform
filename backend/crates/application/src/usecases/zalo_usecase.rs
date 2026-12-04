@@ -61,7 +61,7 @@ impl ZaloUseCase {
 /// A Vietnamese mobile number as our forms take it ("0912345678"), from
 /// the international form Zalo gives ("84912345678", "+84 912 345 678"); a
 /// number of another country is `None`.
-pub fn local_phone(number: &str) -> Option<String> {
+pub(crate) fn local_phone(number: &str) -> Option<String> {
     let digits: String = number.chars().filter(char::is_ascii_digit).collect();
     let local = match digits.strip_prefix(VN_CALLING_CODE) {
         Some(rest) if rest.len() == VN_PHONE_DIGITS - 1 => format!("0{rest}"),

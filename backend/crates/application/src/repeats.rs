@@ -11,7 +11,7 @@ use std::{
 
 /// What was seen lately. Cloning shares the memory.
 #[derive(Clone, Default)]
-pub struct RepeatFilter {
+pub(crate) struct RepeatFilter {
     seen: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
@@ -19,7 +19,7 @@ impl RepeatFilter {
     /// True the first time `fingerprint` is seen within `window`: one lookup,
     /// however many are remembered. What is older stays until
     /// `forget_older_than` drops it; it is not a repeat meanwhile.
-    pub fn first_in_window(&self, fingerprint: String, window: Duration) -> bool {
+    pub(crate) fn first_in_window(&self, fingerprint: String, window: Duration) -> bool {
         let now = Instant::now();
         let Ok(mut seen) = self.seen.lock() else {
             return true;
@@ -36,7 +36,7 @@ impl RepeatFilter {
     /// Forgets what was seen longer ago than `window`, so the memory holds
     /// one window of visitors and no more. The server calls it now and then:
     /// doing it on every tap would walk the whole map under the lock.
-    pub fn forget_older_than(&self, window: Duration) {
+    pub(crate) fn forget_older_than(&self, window: Duration) {
         let now = Instant::now();
         if let Ok(mut seen) = self.seen.lock() {
             seen.retain(|_, at| now.duration_since(*at) < window);
@@ -51,7 +51,7 @@ impl RepeatFilter {
 /// restart forgets them (one server, like the rate limiters). Cloning shares
 /// the memory.
 #[derive(Clone, Default)]
-pub struct WindowCounter {
+pub(crate) struct WindowCounter {
     counts: Arc<Mutex<HashMap<String, (Instant, u32)>>>,
 }
 
@@ -71,7 +71,7 @@ impl WindowCounter {
 
     /// Counts one more time for `key`; the count, this one included. A key
     /// whose window has passed starts a new one.
-    pub fn hit(&self, key: String, window: Duration) -> u32 {
+    pub(crate) fn hit(&self, key: String, window: Duration) -> u32 {
         let now = Instant::now();
         let Ok(mut counts) = self.counts.lock() else {
             return 1;
@@ -106,7 +106,7 @@ impl WindowCounter {
 
     /// Gives back a slot `take` took, for an attempt that came to nothing
     /// (refused, or failed to store).
-    pub fn give_back(&self, key: &str) {
+    pub(crate) fn give_back(&self, key: &str) {
         if let Ok(mut counts) = self.counts.lock() {
             if let Some(entry) = counts.get_mut(key) {
                 entry.1 = entry.1.saturating_sub(1);
@@ -123,7 +123,7 @@ impl WindowCounter {
 
     /// Forgets the keys whose window has passed; the server calls it now and
     /// then, as for `RepeatFilter`.
-    pub fn forget_older_than(&self, window: Duration) {
+    pub(crate) fn forget_older_than(&self, window: Duration) {
         let now = Instant::now();
         if let Ok(mut counts) = self.counts.lock() {
             counts.retain(|_, (since, _)| now.duration_since(*since) < window);
@@ -139,14 +139,14 @@ impl WindowCounter {
 /// key is refused (fails closed), so many addresses cannot grow the memory
 /// without end. Cloning shares the memory.
 #[derive(Clone, Default)]
-pub struct DistinctCounter {
+pub(crate) struct DistinctCounter {
     served: Arc<Mutex<HashMap<String, HashMap<String, Instant>>>>,
     key_limit: Option<usize>,
 }
 
 impl DistinctCounter {
     /// A counter holding at most `limit` keys at once.
-    pub fn with_key_limit(limit: usize) -> Self {
+    pub(crate) fn with_key_limit(limit: usize) -> Self {
         Self {
             served: Arc::default(),
             key_limit: Some(limit),
@@ -158,7 +158,7 @@ impl DistinctCounter {
     /// recorded. Checked and recorded in one step, so callers at the same
     /// moment never pass `max` together. A refusal records nothing; a new
     /// key past the key limit is refused.
-    pub fn admit(&self, key: &str, item: &str, window: Duration, max: u32) -> bool {
+    pub(crate) fn admit(&self, key: &str, item: &str, window: Duration, max: u32) -> bool {
         let now = Instant::now();
         let Ok(mut served) = self.served.lock() else {
             return true;
@@ -180,7 +180,7 @@ impl DistinctCounter {
 
     /// Gives back the slot `item` took under `key` (a refusal further on,
     /// e.g. a wider limit, means it was not served after all).
-    pub fn release(&self, key: &str, item: &str) {
+    pub(crate) fn release(&self, key: &str, item: &str) {
         if let Ok(mut served) = self.served.lock() {
             if let Some(items) = served.get_mut(key) {
                 items.remove(item);
@@ -190,7 +190,7 @@ impl DistinctCounter {
 
     /// Forgets the items past `window` and the keys left with none; the
     /// server calls it now and then, as for `RepeatFilter`.
-    pub fn forget_older_than(&self, window: Duration) {
+    pub(crate) fn forget_older_than(&self, window: Duration) {
         let now = Instant::now();
         if let Ok(mut served) = self.served.lock() {
             served.retain(|_, items| {

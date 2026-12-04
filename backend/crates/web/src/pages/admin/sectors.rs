@@ -24,7 +24,7 @@ use crate::{
     },
 };
 
-pub const PAGES: CodedPages = CodedPages {
+pub(crate) const PAGES: CodedPages = CodedPages {
     usecase: |state| &state.usecases.sector,
     list_route: "admin_sectors",
     list_tab: "",
@@ -86,7 +86,7 @@ pub async fn create(
 }
 
 /// GET /admin/sectors/{id}: the sector's edit sheet on the list.
-pub async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
+pub(crate) async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
     coded::show(&PAGES, &raw_id)
 }
 
@@ -106,7 +106,7 @@ pub async fn update(
 }
 
 /// POST /admin/sectors/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

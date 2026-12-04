@@ -180,7 +180,7 @@ impl MediaUseCase {
 
     /// `prepare_image` for the platform's logo or browser icon: a PNG square
     /// with its transparency (`ImageProcessor::process_icon`).
-    pub async fn prepare_icon(&self, upload: Vec<u8>) -> Result<ProcessedImage> {
+    pub(crate) async fn prepare_icon(&self, upload: Vec<u8>) -> Result<ProcessedImage> {
         self.check_size(&upload)?;
         self.images.process_icon(upload).await
     }
@@ -197,7 +197,7 @@ impl MediaUseCase {
 
     /// Stores a prepared image and makes it the image of one of the actor's
     /// own products.
-    pub async fn attach_product_image(
+    pub(crate) async fn attach_product_image(
         &self,
         actor: &Actor,
         product_id: i32,
@@ -240,7 +240,7 @@ impl MediaUseCase {
 
     /// Stores a prepared image and makes it the image of one of the actor's
     /// own services.
-    pub async fn attach_service_image(
+    pub(crate) async fn attach_service_image(
         &self,
         actor: &Actor,
         service_id: i32,

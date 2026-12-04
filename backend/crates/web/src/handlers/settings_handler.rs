@@ -13,13 +13,13 @@ use crate::{app_state::AppState, extract::ApiJson, middleware::auth::MaybeActor}
 /// PATCH /api/admin/settings: the values to change, by key, as text
 /// (`"20"`, `"true"`, `"0912345678"`, `""` to clear a text one).
 #[derive(Debug, Deserialize)]
-pub struct SettingsRequest {
+pub(crate) struct SettingsRequest {
     pub values: BTreeMap<String, String>,
     #[serde(default)]
     pub reason: Option<String>,
 }
 
-pub struct SettingsHandler;
+pub(crate) struct SettingsHandler;
 
 impl SettingsHandler {
     /// GET /api/admin/settings: every setting by group, with its default,

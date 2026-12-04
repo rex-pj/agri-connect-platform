@@ -10,4 +10,4 @@ pub mod models;
 pub mod repositories;
 pub mod search_terms;
 
-pub use error::{Error, ErrorCode, ErrorKind, FieldError, Result, Validation};
+pub use error::{Error, ErrorCode, ErrorKind, Result, Validation};

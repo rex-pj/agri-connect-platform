@@ -24,7 +24,7 @@ use crate::{
     },
 };
 
-pub struct AdminHandler;
+pub(crate) struct AdminHandler;
 
 impl AdminHandler {
     /// GET /api/admin/providers/{id}
@@ -198,7 +198,7 @@ impl AdminHandler {
     /// PUT /api/admin/users/{id} — `{full_name?, email?, reason?}`: the name,
     /// and the move to `email` when it is another address (202: a link was
     /// sent there; 204: nothing to confirm).
-    pub async fn update_user(
+    pub(crate) async fn update_user(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
@@ -219,7 +219,7 @@ impl AdminHandler {
 
     /// POST /api/admin/users/{id}/password-resets — `{reason?}`: a reset link
     /// to the account's address; 204.
-    pub async fn send_user_password_reset(
+    pub(crate) async fn send_user_password_reset(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
@@ -423,7 +423,7 @@ impl AdminHandler {
     // ── Locations ─────────────────────────────────────────────────────────────
 
     /// GET /api/admin/locations
-    pub async fn list_locations(
+    pub(crate) async fn list_locations(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
     ) -> Result<impl IntoResponse, Error> {
@@ -463,7 +463,7 @@ impl AdminHandler {
     }
 
     /// GET /api/admin/locations/{id}
-    pub async fn get_location(
+    pub(crate) async fn get_location(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,

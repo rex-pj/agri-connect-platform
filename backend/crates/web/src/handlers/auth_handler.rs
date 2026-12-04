@@ -12,7 +12,7 @@ use crate::{
     },
 };
 
-pub struct AuthHandler;
+pub(crate) struct AuthHandler;
 
 impl AuthHandler {
     /// POST /api/auth/tokens
@@ -33,7 +33,7 @@ impl AuthHandler {
 
     /// DELETE /api/auth/tokens — log out: the caller's token (and its
     /// session) stops working at once. 204, also for a session already ended.
-    pub async fn logout(
+    pub(crate) async fn logout(
         CallerSession(claims): CallerSession,
         State(state): State<AppState>,
     ) -> Result<impl IntoResponse, Error> {
@@ -91,7 +91,7 @@ impl AuthHandler {
 
     /// PATCH /api/users/me — the name the account is shown by (`full_name`,
     /// blank or absent clears it); 204.
-    pub async fn update_me(
+    pub(crate) async fn update_me(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiJson(req): ApiJson<UpdateMeRequest>,
@@ -107,7 +107,7 @@ impl AuthHandler {
 
     /// POST /api/users/me/email — move to `new_email` (`current_password`);
     /// 202: nothing changes until the link sent there is opened.
-    pub async fn change_email(
+    pub(crate) async fn change_email(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiJson(req): ApiJson<ChangeEmailRequest>,

@@ -75,19 +75,6 @@ pub struct RouterConfig {
     pub limiters: Limiters,
 }
 
-impl Default for RouterConfig {
-    fn default() -> Self {
-        Self {
-            cors_origins: Vec::new(),
-            https: false,
-            trusted_proxy_hops: 0,
-            allowed_origins: Vec::new(),
-            api_origins: Vec::new(),
-            limiters: Limiters::in_process(),
-        }
-    }
-}
-
 pub struct AppRouting;
 
 impl AppRouting {
@@ -1141,11 +1128,11 @@ impl AppRouting {
 /// Echoed on every response, so a user's bug report can be matched to the log
 /// lines of that exact request. A client-supplied value is kept when it is a
 /// plain id (`plain_request_id`).
-pub const REQUEST_ID_HEADER: &str = "x-request-id";
+pub(crate) const REQUEST_ID_HEADER: &str = "x-request-id";
 
 /// Whether a client's request id may go into the log lines and the error
 /// page: short, and only letters, digits, `-` and `_`.
-pub fn is_plain_request_id(value: &[u8]) -> bool {
+pub(crate) fn is_plain_request_id(value: &[u8]) -> bool {
     !value.is_empty()
         && value.len() <= REQUEST_ID_MAX_LEN
         && value

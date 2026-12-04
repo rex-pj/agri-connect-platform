@@ -32,11 +32,11 @@ use crate::{
 };
 
 /// The file name the CSV downloads as.
-pub const DEMAND_CSV_NAME: &str = "bao-cao-nhu-cau.csv";
+pub(crate) const DEMAND_CSV_NAME: &str = "bao-cao-nhu-cau.csv";
 
 /// One area of the filter (`molecules/area_filter.html`).
 #[derive(Debug, Serialize)]
-pub struct AreaChoice {
+pub(crate) struct AreaChoice {
     pub value: String,
     /// As listed under its province: "Cả tỉnh Đồng Tháp", "Phường Cai Lậy".
     pub name: String,
@@ -47,13 +47,13 @@ pub struct AreaChoice {
 /// A province's areas (the whole province, then its wards with leads by
 /// name), or, with no `province`, "no area" on its own.
 #[derive(Debug, Serialize)]
-pub struct AreaChoiceGroup {
+pub(crate) struct AreaChoiceGroup {
     pub province: Option<String>,
     pub choices: Vec<AreaChoice>,
 }
 
 #[derive(Serialize)]
-pub struct DemandPage {
+pub(crate) struct DemandPage {
     pub report: DemandReportDto,
     /// Every sector, to name a row's.
     pub sectors: Vec<CodeOption>,
@@ -78,7 +78,7 @@ fn area_label(locale: &Locale, label: Option<&str>) -> String {
 /// group, the whole province first, then the wards listed under it, each by
 /// its own name. An area of no province ("no area", a partner's lone ward)
 /// is a group of its own, by its full name.
-pub fn area_options(locale: &Locale, areas: &[DemandAreaDto]) -> Vec<AreaChoiceGroup> {
+pub(crate) fn area_options(locale: &Locale, areas: &[DemandAreaDto]) -> Vec<AreaChoiceGroup> {
     let mut groups: Vec<AreaChoiceGroup> = Vec::new();
     for a in areas {
         let label = area_label(locale, a.label.as_deref());
@@ -106,7 +106,7 @@ pub fn area_options(locale: &Locale, areas: &[DemandAreaDto]) -> Vec<AreaChoiceG
 
 /// Each area's own report (`?area=`), in the areas' order: what the area
 /// list links to.
-pub fn area_hrefs(areas: &[DemandAreaDto]) -> Result<Vec<String>, Error> {
+pub(crate) fn area_hrefs(areas: &[DemandAreaDto]) -> Result<Vec<String>, Error> {
     let report = url("admin_demand", &[])?;
     Ok(areas
         .iter()
@@ -120,7 +120,10 @@ pub fn area_hrefs(areas: &[DemandAreaDto]) -> Result<Vec<String>, Error> {
 /// have leads. Each top row says how many wards it holds (`ward_counts`, in
 /// the same order; 0 for a ward). Every row is the report's own, so nothing
 /// the report hides shows here.
-pub fn grouped_areas(areas: &[DemandAreaDto], focus: &str) -> (Vec<DemandAreaDto>, Vec<usize>) {
+pub(crate) fn grouped_areas(
+    areas: &[DemandAreaDto],
+    focus: &str,
+) -> (Vec<DemandAreaDto>, Vec<usize>) {
     // Each top row with the wards listed right under it.
     let mut groups: Vec<(&DemandAreaDto, Vec<&DemandAreaDto>)> = Vec::new();
     for a in areas {
@@ -147,12 +150,12 @@ pub fn grouped_areas(areas: &[DemandAreaDto], focus: &str) -> (Vec<DemandAreaDto
 }
 
 /// The filter's value for the area in focus; empty for all of them.
-pub fn focus_value(focus: Option<AreaKey>) -> String {
+pub(crate) fn focus_value(focus: Option<AreaKey>) -> String {
     focus.map_or_else(String::new, |f| f.value())
 }
 
 /// GET /admin/demand
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<DemandQuery>,
@@ -213,7 +216,7 @@ pub async fn csv(
 
 /// The report as CSV: a header, one line per category, then the sums.
 /// Excel reads UTF-8 only after a byte order mark.
-pub fn csv_response(
+pub(crate) fn csv_response(
     locale: &Locale,
     sectors: &[CodedDto],
     report: &DemandReportDto,

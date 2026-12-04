@@ -22,6 +22,16 @@ pub struct BrowseParams {
     pub page: i64,
 }
 
+/// The sector a list is narrowed to: none once a category is chosen (it is
+/// the filter, and a shared link still shows its rows) or a text is typed (a
+/// search finds everything, unless its own `sector=` narrows it); else the
+/// visitor's. The one rule for every list, pages and JSON API alike.
+pub fn list_sector(sector: Option<&str>, category: Option<i32>, search: &str) -> Option<String> {
+    sector
+        .filter(|_| category.is_none() && search.trim().is_empty())
+        .map(str::to_owned)
+}
+
 pub struct ContactInput {
     pub business_id: i32,
     pub topic: String,

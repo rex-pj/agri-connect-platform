@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
@@ -32,7 +33,7 @@ use crate::{
         },
         forms::{reason, vnd_amount, FormErrors},
         listing::{parse_opt, Pagination},
-        parse_id, see_other,
+        see_other,
     },
 };
 
@@ -40,7 +41,7 @@ use crate::{
 /// was entered.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct PriceForm {
+pub(crate) struct PriceForm {
     pub crop_id: String,
     pub location_id: String,
     pub observed_on: String,
@@ -84,7 +85,7 @@ impl PriceForm {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     /// The price whose delete confirmation is open.
     pub delete: String,
@@ -110,10 +111,10 @@ pub struct ListQuery {
 }
 
 /// The value of `?tab=` for the produce followed.
-pub const TAB_CROPS: &str = "crops";
+pub(crate) const TAB_CROPS: &str = "crops";
 
 /// The page's two tabs, `crops_tab` telling which is shown.
-pub fn tabs(state: &AppState, crops_tab: bool) -> Result<Vec<AdminTab>, Error> {
+pub(crate) fn tabs(state: &AppState, crops_tab: bool) -> Result<Vec<AdminTab>, Error> {
     let path = url("admin_prices", &[])?;
     Ok(vec![
         AdminTab {
@@ -136,7 +137,7 @@ pub fn tabs(state: &AppState, crops_tab: bool) -> Result<Vec<AdminTab>, Error> {
 }
 
 #[derive(Serialize)]
-pub struct PriceRow {
+pub(crate) struct PriceRow {
     pub price: CropPriceDto,
     /// The crop's and the area's admin pages.
     pub crop_href: String,
@@ -145,7 +146,7 @@ pub struct PriceRow {
 }
 
 #[derive(Serialize)]
-pub struct PricesPage {
+pub(crate) struct PricesPage {
     pub tabs: Vec<AdminTab>,
     /// The crop the list is narrowed to, and the way back to every price.
     pub filter: Option<ProviderFilter>,
@@ -377,7 +378,7 @@ pub async fn create(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct DeleteForm {
+pub(crate) struct DeleteForm {
     pub reason: String,
     /// The list page to land back on, and its crop filter.
     pub page: String,

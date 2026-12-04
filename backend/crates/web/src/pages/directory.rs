@@ -3,29 +3,29 @@
 //! services it offers. Providers with no service yet are listed too, so a
 //! new sign-up can be found. The services themselves are `/services`.
 
-use crate::{middleware::client_ip::ClientIp, pages::visitor};
+use crate::{
+    app_state::AppState,
+    extract::ApiQuery,
+    middleware::client_ip::ClientIp,
+    middleware::phones::Phones,
+    pages::listing::borrowed,
+    pages::visitor,
+    pages::{
+        cards::{rated_providers, ProviderCard},
+        listing::TabLink,
+        listing::{past_the_end, FilterForm, Pagination, SectorLink},
+        services::{near_me_href, near_me_sub, view_tabs, ListQuery, ListState, VIEW_PROVIDERS},
+    },
+    routes::url,
+    shell::Shell,
+    views::render_page,
+};
 use axum::{extract::State, response::Response, Extension};
 use domain::{constants::CATEGORY_TYPE_SERVICE, Error};
 use serde::Serialize;
 
-use crate::{
-    app_state::AppState,
-    extract::ApiQuery,
-    pages::{
-        cards::{rated_providers, Phones, ProviderCard},
-        listing::{past_the_end, FilterForm, Pagination, SectorLink},
-        search::TabLink,
-        services::{
-            borrowed, near_me_href, near_me_sub, url, view_tabs, ListQuery, ListState,
-            VIEW_PROVIDERS,
-        },
-    },
-    shell::Shell,
-    views::render_page,
-};
-
 #[derive(Serialize)]
-pub struct DirectoryPage {
+pub(crate) struct DirectoryPage {
     pub filters: FilterForm,
     /// A typed search's sector links, in place of the visitor's switch.
     pub sectors: Vec<SectorLink>,

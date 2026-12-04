@@ -80,7 +80,7 @@ const TONES: [char; 5] = ['\u{0300}', '\u{0301}', '\u{0309}', '\u{0303}', '\u{03
 /// Bằng", "Cần Thơ", then every D before "Đà Nẵng". Case is ignored; tones
 /// only break ties between names spelt with the same letters. A space sorts
 /// before any letter, digits before letters, anything else after them.
-pub fn sort_key(text: &str) -> (Vec<u32>, Vec<u8>) {
+pub(crate) fn sort_key(text: &str) -> (Vec<u32>, Vec<u8>) {
     let alphabet: Vec<char> = ALPHABET.chars().collect();
     let mut letters = Vec::new();
     let mut tones = Vec::new();

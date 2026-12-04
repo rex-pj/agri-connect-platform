@@ -19,7 +19,7 @@ use crate::{
 /// separately).
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct ProductForm {
+pub(crate) struct ProductForm {
     pub category_id: String,
     /// The commodity it is for, as sent; blank: every one.
     pub commodity_id: String,
@@ -51,7 +51,7 @@ impl ProductForm {
 
     /// An unparsable category becomes 0, which the use case reports on that
     /// field; a price that is not a number is a field error here.
-    pub fn create_input(&self) -> Result<CreateProductInput, Error> {
+    pub(crate) fn create_input(&self) -> Result<CreateProductInput, Error> {
         Ok(CreateProductInput {
             category_id: parse_opt(&self.category_id).unwrap_or(0),
             commodity_id: parse_opt(&self.commodity_id),
@@ -62,7 +62,7 @@ impl ProductForm {
         })
     }
 
-    pub fn update_input(&self, product_id: i32) -> Result<UpdateProductInput, Error> {
+    pub(crate) fn update_input(&self, product_id: i32) -> Result<UpdateProductInput, Error> {
         let CreateProductInput {
             category_id,
             commodity_id,
@@ -84,7 +84,7 @@ impl ProductForm {
 }
 
 /// The active product categories, in display order.
-pub async fn product_categories(state: &AppState) -> Result<Vec<CategoryDto>, Error> {
+pub(crate) async fn product_categories(state: &AppState) -> Result<Vec<CategoryDto>, Error> {
     state
         .usecases
         .explore
@@ -92,6 +92,6 @@ pub async fn product_categories(state: &AppState) -> Result<Vec<CategoryDto>, Er
         .await
 }
 /// The shown commodities a supply may say it is for, in their order.
-pub async fn product_commodities(state: &AppState) -> Result<Vec<CommodityDto>, Error> {
+pub(crate) async fn product_commodities(state: &AppState) -> Result<Vec<CommodityDto>, Error> {
     state.usecases.commodity.shown().await
 }

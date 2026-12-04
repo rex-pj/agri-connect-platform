@@ -29,6 +29,7 @@ use crate::{
     app_state::AppState,
     constants::IMAGE_FIELD,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiMultipart, ApiPath, ApiQuery},
     labels::sector_label,
     middleware::auth::Viewer,
@@ -44,18 +45,18 @@ use crate::{
         dashboard::{max_upload_mb, prepare},
         forms::{reason, FormErrors},
         listing::Pagination,
-        parse_id, see_other,
+        see_other,
         service_form::{service_categories, Limits, ServiceForm, LIMITS},
     },
 };
 
 /// The id of the create sheet on a provider's services list (`services.html`):
 /// the provider's page links straight to it.
-pub const CREATE_SHEET: &str = "them-dich-vu";
+pub(crate) const CREATE_SHEET: &str = "them-dich-vu";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     pub provider_id: String,
     pub q: String,
@@ -76,7 +77,7 @@ pub struct ListQuery {
 }
 
 #[derive(Serialize)]
-pub struct ServiceRow {
+pub(crate) struct ServiceRow {
     pub service: AdminServiceDto,
     pub href: String,
     pub provider_href: String,
@@ -92,7 +93,7 @@ pub struct ServiceRow {
 
 /// The create form, shown when the list is one provider's.
 #[derive(Serialize)]
-pub struct CreateForm {
+pub(crate) struct CreateForm {
     pub business_id: i32,
     pub action: String,
     pub categories: Vec<CategoryDto>,
@@ -101,7 +102,7 @@ pub struct CreateForm {
 }
 
 #[derive(Serialize)]
-pub struct ServicesPage {
+pub(crate) struct ServicesPage {
     pub total: i64,
     pub rows: Vec<ServiceRow>,
     pub pagination: Option<Pagination>,
@@ -304,7 +305,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct CreateRequest {
+pub(crate) struct CreateRequest {
     pub business_id: String,
     pub category_id: String,
     pub name: String,
@@ -367,7 +368,7 @@ pub async fn create(
 }
 
 #[derive(Serialize)]
-pub struct ServicePage {
+pub(crate) struct ServicePage {
     pub service: AdminServiceDto,
     /// Its latest changes: who hid, edited or re-photographed it, and why.
     pub history: Vec<HistoryRow>,
@@ -482,7 +483,7 @@ async fn service_page(
 
 /// GET /admin/services/{id}; opened from a list, its position rides along
 /// (`ListPosition::record_href`).
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -591,7 +592,7 @@ pub async fn remove_image(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -605,7 +606,7 @@ pub struct StatusForm {
 
 /// POST /admin/services/{id}/status: from a list's row back to that list,
 /// from its page back to it (with the list it was opened from).
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -641,7 +642,7 @@ pub async fn change_status(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct DeleteForm {
+pub(crate) struct DeleteForm {
     pub reason: String,
     /// `list` when sent from the list's row: land back there, at `page` /
     /// `provider_id`.

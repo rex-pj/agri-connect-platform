@@ -12,14 +12,14 @@ use axum::{
 
 /// The resolved client address, inserted into every request's extensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ClientIp(pub IpAddr);
+pub(crate) struct ClientIp(pub IpAddr);
 
 /// Each proxy appends the address it received the request from, so with
 /// `hops` trusted proxies the client is the `hops`-th entry from the right.
 /// Entries further left were written by the client and may be forged; they are
 /// never used. Anything unexpected (header missing, too short, not an address)
 /// falls back to the TCP peer.
-pub fn client_ip(peer: IpAddr, forwarded_for: Option<&str>, hops: usize) -> IpAddr {
+pub(crate) fn client_ip(peer: IpAddr, forwarded_for: Option<&str>, hops: usize) -> IpAddr {
     if hops == 0 {
         return peer;
     }
@@ -44,10 +44,25 @@ pub fn client_key(ip: Option<&ClientIp>) -> String {
         .unwrap_or_default()
 }
 
+/// Who is looking, for counting demand: anyone signed in (an admin, a
+/// provider or a partner) is never counted; anyone else is told apart by
+/// their address (`client_key`, in memory only). The one builder: pages and
+/// the JSON API both call it.
+pub fn visitor(signed_in: bool, ip: Option<&ClientIp>) -> application::inputs::Visitor {
+    use application::inputs::Visitor;
+    if signed_in {
+        Visitor::SignedIn
+    } else {
+        Visitor::Anonymous {
+            key: client_key(ip),
+        }
+    }
+}
+
 /// The wider IPv6 block (`PHONE_CAP_IPV6_BLOCK_BITS`, a /48) an IPv6 client
 /// belongs to, for the phone cap's per-block limit; `None` for an IPv4
 /// client (or an IPv4-mapped one). Never stored; hashed by the use case.
-pub fn block_key(ip: Option<&ClientIp>) -> Option<String> {
+pub(crate) fn block_key(ip: Option<&ClientIp>) -> Option<String> {
     match ip.map(|ClientIp(ip)| *ip)? {
         IpAddr::V6(v6) if v6.to_ipv4_mapped().is_none() => Some(
             crate::middleware::rate_limit::ipv6_prefix(

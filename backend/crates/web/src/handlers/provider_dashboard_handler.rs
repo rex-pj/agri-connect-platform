@@ -13,7 +13,7 @@ use crate::{
     },
 };
 
-pub struct ProviderDashboardHandler;
+pub(crate) struct ProviderDashboardHandler;
 
 impl ProviderDashboardHandler {
     /// GET /api/provider/profile
@@ -64,7 +64,7 @@ impl ProviderDashboardHandler {
     }
 
     /// PUT /api/provider/reviews/{id}/reply — the public answer; 204.
-    pub async fn reply_review(
+    pub(crate) async fn reply_review(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,

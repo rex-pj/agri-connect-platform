@@ -2,7 +2,8 @@ use application::{
     catalogue::PERM_FEATURE_PREVIEW,
     constants::RADIUS_DEFAULT_M,
     inputs::{
-        BrowseParams, CallInput, ContactInput, GeoSearchParams, SearchInput, SearchPlace, Visitor,
+        list_sector, BrowseParams, CallInput, ContactInput, GeoSearchParams, SearchInput,
+        SearchPlace, Visitor,
     },
     outputs::{BrowseResponse, BusinessSearchDto, PublicServiceDto, ServiceBrowseResponse},
     usecases::explore_usecase::ExploreUseCase,
@@ -21,9 +22,9 @@ use crate::{
     extract::{ApiJson, ApiPath, ApiQuery},
     middleware::{
         auth::Viewer,
-        client_ip::{client_key, ClientIp},
+        client_ip::{client_key, visitor, ClientIp},
+        phones::Phones,
     },
-    pages::{cards::Phones, listing::list_sector},
     requests::{
         CallRequest, CategoriesQuery, InquiryRequest, ProvidersQuery, ReviewRequest, SectorQuery,
     },
@@ -83,12 +84,7 @@ async fn browse_params(state: &AppState, q: ProvidersQuery) -> Result<BrowsePara
 /// in is not demand; anyone else is their address (`client_key`, in memory
 /// only). A stale session cookie is nobody (`Viewer`).
 fn visitor_of(viewer: &Viewer, ip: Option<&ClientIp>) -> Visitor {
-    match viewer.0 {
-        Some(_) => Visitor::SignedIn,
-        None => Visitor::Anonymous {
-            key: client_key(ip),
-        },
-    }
+    visitor(viewer.0.is_some(), ip)
 }
 
 /// A near-me search of the JSON API (the Zalo Mini App's): demand in that
@@ -111,7 +107,7 @@ fn record_near(state: &AppState, geo: &GeoSearchParams, results: usize, visitor:
     });
 }
 
-pub struct ExploreHandler;
+pub(crate) struct ExploreHandler;
 
 impl ExploreHandler {
     /// GET /api/explore/providers
@@ -188,7 +184,7 @@ impl ExploreHandler {
     }
 
     /// GET /api/explore/services/{id}
-    pub async fn get_service_by_id(
+    pub(crate) async fn get_service_by_id(
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
     ) -> Result<impl IntoResponse, Error> {
@@ -198,7 +194,7 @@ impl ExploreHandler {
     }
 
     /// GET /api/explore/providers/:id
-    pub async fn get_provider_by_id(
+    pub(crate) async fn get_provider_by_id(
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,
     ) -> Result<impl IntoResponse, Error> {
@@ -227,7 +223,7 @@ impl ExploreHandler {
 
     /// GET /api/explore/alerts?sector= — the alerts in force today for that
     /// sector (and every sector); with none, all of them, as the home page.
-    pub async fn list_alerts(
+    pub(crate) async fn list_alerts(
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<SectorQuery>,
     ) -> Result<impl IntoResponse, Error> {
@@ -328,7 +324,7 @@ impl ExploreHandler {
 
     /// POST /api/explore/reviews — 201; the review waits for an admin.
     /// Rate-limited like the contact form.
-    pub async fn submit_review(
+    pub(crate) async fn submit_review(
         State(state): State<AppState>,
         ApiJson(req): ApiJson<ReviewRequest>,
     ) -> Result<impl IntoResponse, Error> {

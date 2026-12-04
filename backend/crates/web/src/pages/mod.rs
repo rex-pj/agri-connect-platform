@@ -40,32 +40,28 @@ use axum::{
     http::{header, HeaderValue, StatusCode},
     response::{IntoResponse, Response},
 };
-use domain::{Error, ErrorCode};
+use domain::Error;
 
 use crate::{routes, slug::slugify};
 
-/// A path id that is not a number is a missing record, not a bad request: a
-/// person typed or pasted it.
-pub fn parse_id(raw: &str, missing: ErrorCode) -> Result<i32, Error> {
-    raw.parse::<i32>().map_err(|_| Error::new(missing))
-}
-
 /// `/{things}/{id}/{slug of name}` for `route` ("product", "provider").
-pub fn canonical_url(route: &str, id: i32, name: &str) -> Result<String, Error> {
+pub(crate) fn canonical_url(route: &str, id: i32, name: &str) -> Result<String, Error> {
     let id = id.to_string();
-    routes::url(route, &[("id", &id), ("slug", &slugify(name))])
-        .map_err(|e| Error::internal(format!("{route} url: {e}")))
+    Ok(routes::url(
+        route,
+        &[("id", &id), ("slug", &slugify(name))],
+    )?)
 }
 
 /// 301 to `location`. Not axum's `Redirect::permanent`, which is a 308: old
 /// crawlers and some link previews only treat 301 as "this page moved".
-pub fn moved_permanently(location: &str) -> Result<Response, Error> {
+pub(crate) fn moved_permanently(location: &str) -> Result<Response, Error> {
     redirect(StatusCode::MOVED_PERMANENTLY, location)
 }
 
 /// 303 after a form post: the browser follows with a GET, so reloading the
 /// result page never re-submits the form.
-pub fn see_other(location: &str) -> Result<Response, Error> {
+pub(crate) fn see_other(location: &str) -> Result<Response, Error> {
     redirect(StatusCode::SEE_OTHER, location)
 }
 
@@ -92,7 +88,7 @@ pub fn summary(text: &str, max: usize) -> Option<String> {
 /// Who sent a contact request, as its card, buttons and confirmation name
 /// them: the farmer's name, or the locale's word for one whose contact was
 /// cleared after `INQUIRY_KEEP_DAYS` (the inbox and the admin list alike).
-pub fn requester_label(name: Option<&str>, locale: &crate::locale::Locale) -> String {
+pub(crate) fn requester_label(name: Option<&str>, locale: &crate::locale::Locale) -> String {
     name.map_or_else(|| locale.text("inbox.cleared_name"), str::to_owned)
 }
 
@@ -103,14 +99,7 @@ pub fn visitor(
     shell: &crate::shell::Shell,
     ip: Option<&crate::middleware::client_ip::ClientIp>,
 ) -> application::inputs::Visitor {
-    use application::inputs::Visitor;
-    if shell.profile.as_ref().is_some_and(|p| p.signed_in) {
-        Visitor::SignedIn
-    } else {
-        Visitor::Anonymous {
-            key: crate::middleware::client_ip::client_key(ip),
-        }
-    }
+    crate::middleware::client_ip::visitor(shell.profile.as_ref().is_some_and(|p| p.signed_in), ip)
 }
 
 #[cfg(test)]

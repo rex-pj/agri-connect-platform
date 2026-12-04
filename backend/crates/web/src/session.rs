@@ -29,7 +29,7 @@ use crate::{
     pages::see_other, routes,
 };
 
-pub const REFRESH_COOKIE: &str = "refresh_token";
+pub(crate) const REFRESH_COOKIE: &str = "refresh_token";
 
 /// Cookie attributes that depend on the deployment; set by the router from
 /// HTTPS_ENABLED.
@@ -49,7 +49,7 @@ const HOST_REFRESH_COOKIE: &str = "__Host-refresh_token";
 
 impl CookiePolicy {
     /// The access token's cookie: `__Host-auth_token` behind TLS.
-    pub fn session_name(&self) -> &'static str {
+    pub(crate) fn session_name(&self) -> &'static str {
         if self.secure {
             HOST_SESSION_COOKIE
         } else {
@@ -58,7 +58,7 @@ impl CookiePolicy {
     }
 
     /// The refresh token's cookie: `__Host-refresh_token` behind TLS.
-    pub fn refresh_name(&self) -> &'static str {
+    pub(crate) fn refresh_name(&self) -> &'static str {
         if self.secure {
             HOST_REFRESH_COOKIE
         } else {
@@ -135,7 +135,7 @@ fn with_session_cookies(
     HeaderValue::from_str(&pairs.join("; ")).ok()
 }
 
-pub async fn renew(
+pub(crate) async fn renew(
     State(state): State<AppState>,
     Extension(policy): Extension<CookiePolicy>,
     mut req: Request,
@@ -201,14 +201,14 @@ async fn logout_to(
     route: &str,
 ) -> Result<Response, Error> {
     end_session(state, policy, headers).await?;
-    let target = routes::url(route, &[]).map_err(|e| Error::internal(format!("logout: {e}")))?;
+    let target = routes::url(route, &[])?;
     let mut response = see_other(&target)?;
     policy.clear(&mut response);
     Ok(response)
 }
 
 /// POST /logout — ends the session family and clears both cookies.
-pub async fn logout(
+pub(crate) async fn logout(
     State(state): State<AppState>,
     Extension(policy): Extension<CookiePolicy>,
     headers: HeaderMap,
@@ -217,7 +217,7 @@ pub async fn logout(
 }
 
 /// POST /admin/logout — the same, landing on the login page.
-pub async fn admin_logout(
+pub(crate) async fn admin_logout(
     State(state): State<AppState>,
     Extension(policy): Extension<CookiePolicy>,
     headers: HeaderMap,

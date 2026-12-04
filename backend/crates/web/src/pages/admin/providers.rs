@@ -38,6 +38,7 @@ use crate::{
     app_state::AppState,
     constants::MAP_POINT_URL,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::admin::{
@@ -55,7 +56,6 @@ use crate::{
         canonical_url,
         forms::{reason, FormErrors},
         listing::Pagination,
-        parse_id,
         profile_form::ProfileForm,
         see_other,
         service_form::service_categories,
@@ -63,13 +63,13 @@ use crate::{
 };
 
 #[derive(Serialize)]
-pub struct ProviderRow {
+pub(crate) struct ProviderRow {
     pub provider: AdminProviderDto,
     pub href: String,
 }
 
 #[derive(Serialize)]
-pub struct ProvidersPage {
+pub(crate) struct ProvidersPage {
     pub total: i64,
     pub rows: Vec<ProviderRow>,
     pub pagination: Option<Pagination>,
@@ -82,7 +82,7 @@ pub struct ProvidersPage {
 
 /// The create sheet, with the values as typed after a refusal.
 #[derive(Serialize)]
-pub struct CreateSheet {
+pub(crate) struct CreateSheet {
     pub action: String,
     pub form: ProfileForm,
     pub errors: FormErrors,
@@ -274,14 +274,14 @@ pub async fn create(
 /// The account form as typed. The password is never sent back.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct AccountForm {
+pub(crate) struct AccountForm {
     pub email: String,
     #[serde(skip_serializing)]
     pub password: String,
 }
 
 /// The form of the page that came back refused, with its values as typed.
-pub enum Typed {
+pub(crate) enum Typed {
     Profile(ProfileForm),
     Account(AccountForm),
 }
@@ -342,7 +342,7 @@ fn activity_cards(
 }
 
 #[derive(Serialize)]
-pub struct ProviderPage {
+pub(crate) struct ProviderPage {
     pub provider: AdminProviderDetailDto,
     /// Its name, states and actions, and the confirmations they open.
     pub header: RecordHeader,
@@ -711,7 +711,7 @@ fn redirect_to_tab(id: i32, tab: &str, flash: Flash) -> Result<Response, Error> 
 }
 
 /// GET /admin/providers/{id} (`?tab=` one of its parts)
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -759,7 +759,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct VerificationForm {
+pub(crate) struct VerificationForm {
     /// "true" to grant the badge, "false" to withdraw it.
     pub is_verified: String,
     pub reason: String,
@@ -792,14 +792,14 @@ pub async fn set_verification(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to turn the provider on, "false" to turn it off.
     pub is_active: String,
     pub reason: String,
 }
 
 /// POST /admin/providers/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -850,7 +850,7 @@ pub async fn assign_account(
 
 /// POST /admin/providers/{id}/account/delete: the business no longer has a
 /// managing account (confirmation with a reason); the account stays.
-pub async fn unlink_account(
+pub(crate) async fn unlink_account(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

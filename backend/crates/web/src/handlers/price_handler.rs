@@ -16,7 +16,7 @@ use crate::{
     },
 };
 
-pub struct PriceHandler;
+pub(crate) struct PriceHandler;
 
 impl PriceHandler {
     /// GET /api/explore/prices — `location_id?`, `sector?`: each crop's latest
@@ -109,7 +109,7 @@ impl PriceHandler {
     }
 
     /// PATCH /api/admin/crops/{id}/status — `{is_active, reason?}`; 204.
-    pub async fn set_crop_status(
+    pub(crate) async fn set_crop_status(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiPath(id): ApiPath<i32>,

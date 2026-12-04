@@ -33,8 +33,10 @@ use crate::{
     app_state::AppState,
     constants::MAP_POINT_URL,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
+    pages::listing::without_page,
     pages::{
         admin::{
             history_rows, is_refusal, render_admin, url, AdminTab, Asked, EditSheet, ListPosition,
@@ -42,7 +44,7 @@ use crate::{
         },
         forms::{coordinate, reason, whole_number, FormErrors},
         listing::{past_the_end, Pagination},
-        moved_permanently, parse_id, see_other,
+        moved_permanently, see_other,
     },
 };
 
@@ -50,7 +52,7 @@ use crate::{
 /// was entered.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct LocationForm {
+pub(crate) struct LocationForm {
     pub label: String,
     pub lat: String,
     pub lng: String,
@@ -82,7 +84,7 @@ impl LocationForm {
 }
 
 #[derive(Serialize)]
-pub struct LocationRow {
+pub(crate) struct LocationRow {
     pub location: AdminLocationDto,
     /// The list again with its edit sheet open.
     pub edit_href: String,
@@ -94,13 +96,13 @@ pub struct LocationRow {
 
 /// A preset in its edit sheet, with its point on a map.
 #[derive(Serialize)]
-pub struct EditedLocation {
+pub(crate) struct EditedLocation {
     pub location: AdminLocationDto,
     pub map_href: String,
 }
 
 #[derive(Serialize)]
-pub struct LocationsPage {
+pub(crate) struct LocationsPage {
     /// The shown / hidden chips.
     pub states: Vec<AdminTab>,
     /// The use case's limit, for the box's `maxlength`.
@@ -132,7 +134,7 @@ const WARD_PREFIX: &str = "ward.";
 
 /// The "add several" sheet: the province chosen and its wards.
 #[derive(Serialize)]
-pub struct BulkSheet {
+pub(crate) struct BulkSheet {
     /// Opened on load: a province was chosen, or the form came back refused.
     pub open: bool,
     /// `p82`, empty before one is chosen.
@@ -149,7 +151,7 @@ pub struct BulkSheet {
 }
 
 #[derive(Serialize)]
-pub struct BulkWardRow {
+pub(crate) struct BulkWardRow {
     /// The box's name (`ward.w28439`).
     pub field: String,
     /// `w28439`, for the box's id.
@@ -253,11 +255,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
     )?;
     let path = url("admin_locations", &[])?;
     let wanted_query = position.query();
-    let wanted: Vec<(&str, &str)> = wanted_query
-        .iter()
-        .filter(|(k, _)| *k != "page")
-        .map(|(k, v)| (*k, v.as_str()))
-        .collect();
+    let wanted: Vec<(&str, &str)> = without_page(&wanted_query);
     if let Some(redirect) = past_the_end(&path, &wanted, locations.page, locations.total_pages) {
         return redirect;
     }
@@ -356,7 +354,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The location whose hide / delete confirmation is open.
     pub hide: String,
     pub delete: String,
@@ -442,7 +440,7 @@ pub async fn create(
 
 /// POST /admin/locations/bulk: the ticked wards of the "add several" sheet
 /// (`ward.w28439` boxes) and its `province`, to show it again when refused.
-pub async fn create_from_wards(
+pub(crate) async fn create_from_wards(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiForm(raw): ApiForm<HashMap<String, String>>,
@@ -497,7 +495,7 @@ pub async fn create_from_wards(
 }
 
 /// GET /admin/locations/{id}: the preset's edit sheet on the list.
-pub async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
+pub(crate) async fn show(ApiPath(raw_id): ApiPath<String>) -> Result<Response, Error> {
     let id = parse_id(&raw_id, ErrorCode::LocationNotFound)?;
     moved_permanently(&ListPosition::default().edit_href("admin_locations", &[], id)?)
 }
@@ -545,7 +543,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -557,7 +555,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/locations/{id}/status: back on the list.
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -590,7 +588,7 @@ pub async fn change_status(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct DeleteForm {
+pub(crate) struct DeleteForm {
     pub reason: String,
     /// The list page the row was on (`ListReturn`), when sent from the
     /// list; deleted, the list is shown there (or its new last page).

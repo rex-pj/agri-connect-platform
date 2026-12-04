@@ -742,9 +742,9 @@ fn review_suspicions(r: &ReviewAdmin, suspect_minutes: i64) -> Vec<&'static str>
 }
 
 /// The signs in `AdminReviewDto::suspect`; the admin page words each one.
-pub const REVIEW_SUSPECT_OWN_PHONE: &str = "own_phone";
-pub const REVIEW_SUSPECT_QUICK: &str = "quick";
-pub const REVIEW_SUSPECT_QUICK_ANSWER: &str = "quick_answer";
+pub(crate) const REVIEW_SUSPECT_OWN_PHONE: &str = "own_phone";
+pub(crate) const REVIEW_SUSPECT_QUICK: &str = "quick";
+pub(crate) const REVIEW_SUSPECT_QUICK_ANSWER: &str = "quick_answer";
 
 /// A shown review on a provider's public page.
 #[derive(Serialize)]
@@ -1087,7 +1087,7 @@ pub struct PermissionDto {
 }
 
 impl PermissionDto {
-    pub fn from_model(m: domain::models::permission::PermissionModel) -> Self {
+    pub(crate) fn from_model(m: domain::models::permission::PermissionModel) -> Self {
         Self {
             id: m.id,
             code: m.code,

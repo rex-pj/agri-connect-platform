@@ -20,21 +20,23 @@ use crate::{
     app_state::AppState,
     constants::IMAGE_FIELD,
     cookies::Flash,
+    extract::parse_id,
     extract::{ApiMultipart, ApiPath},
     middleware::auth::Viewer,
     pages::{
         admin::is_refusal,
-        dashboard::{max_upload_mb, prepare, to_dashboard, url},
+        dashboard::{max_upload_mb, prepare, to_dashboard},
         forms::FormErrors,
-        parse_id, see_other,
+        see_other,
         service_form::{service_categories, Limits, ServiceForm, LIMITS},
     },
+    routes::url,
     shell::Shell,
     views::render_page_status,
 };
 
 #[derive(Serialize)]
-pub struct ServicePage {
+pub(crate) struct ServicePage {
     /// `None` on the create page.
     pub service: Option<ProviderServiceDto>,
     pub categories: Vec<CategoryDto>,
@@ -120,7 +122,7 @@ async fn refused(
 }
 
 /// GET /provider/services/new
-pub async fn new_service(
+pub(crate) async fn new_service(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
@@ -171,7 +173,7 @@ pub async fn create_service(
 }
 
 /// GET /provider/services/{id}/edit
-pub async fn edit_service(
+pub(crate) async fn edit_service(
     shell: Shell,
     Viewer(viewer): Viewer,
     State(state): State<AppState>,

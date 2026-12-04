@@ -22,11 +22,11 @@ use crate::{
     session::CookiePolicy,
 };
 
-pub const SECTOR_COOKIE: &str = "sector";
+pub(crate) const SECTOR_COOKIE: &str = "sector";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct SectorForm {
+pub(crate) struct SectorForm {
     /// A sector code, or empty for every sector.
     pub sector: String,
     /// The page the switch was on (path and query).
@@ -34,7 +34,7 @@ pub struct SectorForm {
 }
 
 /// The sector this browser chose, when it is one of the shown `sectors`.
-pub fn chosen_sector(headers: &HeaderMap, sectors: &[CodedDto]) -> Option<String> {
+pub(crate) fn chosen_sector(headers: &HeaderMap, sectors: &[CodedDto]) -> Option<String> {
     let value = request_cookie(headers, SECTOR_COOKIE)?;
     sectors
         .iter()

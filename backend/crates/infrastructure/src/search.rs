@@ -89,26 +89,26 @@ use SearchColumn::*;
 
 /// Searched by the provider directory (/providers, /search) and, for the
 /// provider's name, by the service listing.
-pub const BUSINESS_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessName, BusinessDescription];
+pub(crate) const BUSINESS_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessName, BusinessDescription];
 /// A service's own text: matched by the service listing, and by the provider
 /// directory through the provider's live services.
-pub const SERVICE_SEARCH_COLUMNS: &[SearchColumn] = &[ServiceName, ServiceDescription];
+pub(crate) const SERVICE_SEARCH_COLUMNS: &[SearchColumn] = &[ServiceName, ServiceDescription];
 /// The provider's name alone: what a service or supply matches of the
 /// business behind it, and the admin's provider search.
 /// A price's own note: searched by the admin's price list.
-pub const PRICE_NOTE_SEARCH_COLUMNS: &[SearchColumn] = &[PriceNote];
-pub const BUSINESS_NAME_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessName];
+pub(crate) const PRICE_NOTE_SEARCH_COLUMNS: &[SearchColumn] = &[PriceNote];
+pub(crate) const BUSINESS_NAME_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessName];
 /// A provider's address: what the admin list's area box matches.
-pub const BUSINESS_ADDRESS_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessAddress];
+pub(crate) const BUSINESS_ADDRESS_SEARCH_COLUMNS: &[SearchColumn] = &[BusinessAddress];
 /// Searched by the product listing (/supplies, /search).
-pub const PRODUCT_SEARCH_COLUMNS: &[SearchColumn] = &[ProductName, ProductDescription];
+pub(crate) const PRODUCT_SEARCH_COLUMNS: &[SearchColumn] = &[ProductName, ProductDescription];
 
 /// The admin lists' name search: a record by its own name; a product or
 /// service also by its business's name (`admin_service_search`,
 /// `admin_product_search`).
 const PRODUCT_NAME_SEARCH_COLUMNS: &[SearchColumn] = &[ProductName];
 const SERVICE_NAME_SEARCH_COLUMNS: &[SearchColumn] = &[ServiceName];
-pub const ADMIN_USER_SEARCH_COLUMNS: &[SearchColumn] = &[UserFullName, UserEmail];
+pub(crate) const ADMIN_USER_SEARCH_COLUMNS: &[SearchColumn] = &[UserFullName, UserEmail];
 /// The admin queues' searches: who sent it and what it says (a contact
 /// request or a review also by its provider's name, `own_or_business_matches`).
 const ADMIN_INQUIRY_SEARCH_COLUMNS: &[SearchColumn] = &[InquiryRequesterName];
@@ -124,7 +124,7 @@ const LIKE_ESCAPE: char = '\\';
 
 /// `%`, `_` and the escape character typed by a user are literal characters,
 /// not wildcards: a search for "50%" must not match every price.
-pub fn escape_like(input: &str) -> String {
+pub(crate) fn escape_like(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for ch in input.chars() {
         if matches!(ch, '%' | '_') || ch == LIKE_ESCAPE {
@@ -149,7 +149,7 @@ pub fn contains_pattern(query: &str) -> String {
 
 /// True when any of `columns` contains `query`, ignoring case and Vietnamese
 /// diacritics.
-pub fn text_contains(columns: &[SearchColumn], query: &str) -> Condition {
+pub(crate) fn text_contains(columns: &[SearchColumn], query: &str) -> Condition {
     // Every variant of the query (`heo` also finds `lợn`), in every column.
     query_variants(query)
         .iter()
@@ -189,7 +189,7 @@ fn own_or_business_matches<E: EntityTrait>(
 
 /// A service of the listing (/services, /search) matches `query` by its own
 /// text or by the name of the business offering it.
-pub fn service_listing_matches(query: &str) -> Condition {
+pub(crate) fn service_listing_matches(query: &str) -> Condition {
     own_or_business_matches::<service::Entity>(
         service::Column::Id,
         service::Column::BusinessId,
@@ -200,7 +200,7 @@ pub fn service_listing_matches(query: &str) -> Condition {
 
 /// The admin's service search: by the service's name or its business's;
 /// blank matches everything.
-pub fn admin_service_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_service_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         own_or_business_matches::<service::Entity>(
             service::Column::Id,
@@ -213,7 +213,7 @@ pub fn admin_service_search(search: Option<&str>) -> Condition {
 
 /// The admin's supply search: by the supply's name or its business's; blank
 /// matches everything.
-pub fn admin_product_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_product_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         own_or_business_matches::<product::Entity>(
             product::Column::Id,
@@ -226,7 +226,7 @@ pub fn admin_product_search(search: Option<&str>) -> Condition {
 
 /// The admin's contact-request search: a phone typed as digits finds the
 /// sender's phone, other words the sender's or the provider's name.
-pub fn admin_inquiry_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_inquiry_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         phone_digits(q).map_or_else(
             || {
@@ -244,7 +244,7 @@ pub fn admin_inquiry_search(search: Option<&str>) -> Condition {
 
 /// The admin's review search: the reviewer's name, the comment or the
 /// provider's name (the phone is kept only as a hash: never searched).
-pub fn admin_review_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_review_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         own_or_business_matches::<review::Entity>(
             review::Column::Id,
@@ -257,7 +257,7 @@ pub fn admin_review_search(search: Option<&str>) -> Condition {
 
 /// The admin's job-post search: a phone typed as digits, else the farmer's
 /// name or the description.
-pub fn admin_job_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_job_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         phone_digits(q).map_or_else(
             || text_contains(ADMIN_JOB_SEARCH_COLUMNS, q),
@@ -268,7 +268,7 @@ pub fn admin_job_search(search: Option<&str>) -> Condition {
 
 /// The admin's partner search: a phone typed as digits, else the name, the
 /// contact's name or the email.
-pub fn admin_partner_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_partner_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         phone_digits(q).map_or_else(
             || text_contains(ADMIN_PARTNER_SEARCH_COLUMNS, q),
@@ -278,7 +278,7 @@ pub fn admin_partner_search(search: Option<&str>) -> Condition {
 }
 
 /// The admin's article search: the title or the summary.
-pub fn admin_post_search(search: Option<&str>) -> Condition {
+pub(crate) fn admin_post_search(search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| {
         text_contains(ADMIN_POST_SEARCH_COLUMNS, q)
     })
@@ -291,7 +291,7 @@ fn typed(search: Option<&str>) -> Option<&str> {
 
 /// `text_contains` for an optional search box: blank or absent matches
 /// everything (an empty condition adds nothing to the WHERE clause).
-pub fn search_condition(columns: &[SearchColumn], search: Option<&str>) -> Condition {
+pub(crate) fn search_condition(columns: &[SearchColumn], search: Option<&str>) -> Condition {
     typed(search).map_or_else(Condition::all, |q| text_contains(columns, q))
 }
 

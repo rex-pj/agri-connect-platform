@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath},
     locale::Locale,
     middleware::auth::Viewer,
@@ -33,7 +34,7 @@ use crate::{
             RecordHeader,
         },
         forms::{reason, FormErrors},
-        parse_id, see_other,
+        see_other,
     },
 };
 
@@ -46,7 +47,7 @@ const SHEET_PREVIEW: &str = "chi-quan-tri-xem";
 /// A page's boxes as typed. `in_footer` is a checkbox: sent only ticked.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct InfoPageForm {
+pub(crate) struct InfoPageForm {
     pub code: String,
     pub title: String,
     pub icon: String,
@@ -86,7 +87,7 @@ impl InfoPageForm {
 /// A new version of the text as typed: the day as the date box sends it.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct TextForm {
+pub(crate) struct TextForm {
     pub body: String,
     pub effective_on: String,
     pub change_note: String,
@@ -106,7 +107,7 @@ impl TextForm {
 
 /// A choice of the footer group select.
 #[derive(Serialize)]
-pub struct GroupOption {
+pub(crate) struct GroupOption {
     pub value: &'static str,
     pub label: String,
 }
@@ -131,7 +132,7 @@ fn public_href(page: &InfoPageDto) -> Result<Option<String>, Error> {
 }
 
 #[derive(Serialize)]
-pub struct InfoPageRow {
+pub(crate) struct InfoPageRow {
     pub page: InfoPageDto,
     pub href: String,
     pub public_href: Option<String>,
@@ -139,7 +140,7 @@ pub struct InfoPageRow {
 }
 
 #[derive(Serialize)]
-pub struct InfoPagesPage {
+pub(crate) struct InfoPagesPage {
     pub rows: Vec<InfoPageRow>,
     pub groups: Vec<GroupOption>,
     pub form: InfoPageForm,
@@ -228,7 +229,7 @@ pub async fn create(
 }
 
 #[derive(Serialize)]
-pub struct InfoPageRecord {
+pub(crate) struct InfoPageRecord {
     pub page: InfoPageDto,
     pub header: RecordHeader,
     pub confirms: Vec<Confirm>,
@@ -430,7 +431,7 @@ fn redirect_to(id: i32, flash: Flash) -> Result<Response, Error> {
 }
 
 /// GET /admin/info-pages/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -482,7 +483,7 @@ pub async fn update(
 
 /// POST /admin/info-pages/{id}/text: a new version, or (`intent=preview`)
 /// the page again with the text as it would show, nothing saved.
-pub async fn write_text(
+pub(crate) async fn write_text(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -522,13 +523,13 @@ pub async fn write_text(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StageForm {
+pub(crate) struct StageForm {
     pub stage: String,
     pub reason: String,
 }
 
 /// POST /admin/info-pages/{id}/stage
-pub async fn change_stage(
+pub(crate) async fn change_stage(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

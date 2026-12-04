@@ -2,90 +2,21 @@
 //! the formatting rules live here, where they can be tested.
 
 use application::{
-    authz::Actor,
     features::Feature,
-    inputs::PhoneViewer,
     outputs::{
         BusinessBrowseDto, BusinessSearchDto, CategoryDto, PublicServiceDto, RatingDto, ShowsPhone,
     },
 };
-use axum::{extract::FromRequestParts, http::request::Parts};
 use domain::Error;
 use serde::Serialize;
+
 use uuid::Uuid;
 
-use crate::{
-    app_state::AppState,
-    middleware::{
-        auth::Viewer,
-        client_ip::{block_key, client_key, ClientIp},
-    },
-    pages::canonical_url,
-    shell::Shell,
-};
-
-/// Who a page shows providers' phones to, for the daily cap
-/// (`ExploreUseCase::apply_phone_cap`), resolved once per request: the
-/// signed-in account, if any (a stale session cookie is nobody, as for
-/// `Viewer`), and the client address with its IPv6 block, hashed.
-pub struct Phones {
-    actor: Option<Actor>,
-    viewer: PhoneViewer,
-}
-
-impl Phones {
-    pub fn viewer(&self) -> &PhoneViewer {
-        &self.viewer
-    }
-
-    /// The signed-in account, as `Viewer` gives it (a page that needs both
-    /// takes `Phones` alone).
-    pub fn actor(&self) -> Option<&Actor> {
-        self.actor.as_ref()
-    }
-}
-
-impl FromRequestParts<AppState> for Phones {
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Error> {
-        let Viewer(actor) = Viewer::from_request_parts(parts, state).await?;
-        let ip = parts.extensions.get::<ClientIp>().copied();
-        let viewer = state
-            .usecases
-            .explore
-            .phone_viewer(
-                actor.as_ref(),
-                &client_key(ip.as_ref()),
-                block_key(ip.as_ref()).as_deref(),
-            )
-            .await?;
-        Ok(Self { actor, viewer })
-    }
-}
-
-/// `items` with the phones past the viewer's daily cap left out: what every
-/// page that draws a call button (supply cards, a listing's own page) passes
-/// its records through, as `rated_services` / `rated_providers` do.
-pub fn capped<T: ShowsPhone>(state: &AppState, phones: &Phones, mut items: Vec<T>) -> Vec<T> {
-    state
-        .usecases
-        .explore
-        .apply_phone_cap(phones.viewer(), &mut items);
-    items
-}
-
-/// `capped` for one record: a listing's own page.
-pub fn cap_one<T: ShowsPhone>(state: &AppState, phones: &Phones, item: &mut T) {
-    state
-        .usecases
-        .explore
-        .apply_phone_cap(phones.viewer(), std::slice::from_mut(item));
-}
+use crate::{app_state::AppState, middleware::phones::Phones, pages::canonical_url, shell::Shell};
 
 /// What `organisms/provider_card.html` shows.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct ProviderCard {
+pub(crate) struct ProviderCard {
     pub id: i32,
     pub name: String,
     /// `None` past the visitor's daily phone cap: the card leads to its page.
@@ -146,7 +77,7 @@ impl From<BusinessSearchDto> for ProviderCard {
 /// What `organisms/service_card.html` shows: the service first (photo, name,
 /// price), then who offers it and how to reach them.
 #[derive(Debug, Clone, Serialize, PartialEq)]
-pub struct ServiceCard {
+pub(crate) struct ServiceCard {
     pub id: i32,
     pub name: String,
     /// The service's own page.
@@ -198,7 +129,7 @@ impl ServiceCard {
 }
 
 /// Service cards with their providers' ratings, read in one query.
-pub async fn rated_services(
+pub(crate) async fn rated_services(
     state: &AppState,
     shell: &Shell,
     phones: &Phones,
@@ -221,7 +152,7 @@ pub async fn rated_services(
 }
 
 /// Provider cards with their ratings, read in one query.
-pub async fn rated_providers(
+pub(crate) async fn rated_providers(
     state: &AppState,
     shell: &Shell,
     phones: &Phones,
@@ -244,7 +175,7 @@ pub async fn rated_providers(
 
 /// True when a service's name is just its category's ("Phun thuốc" in
 /// "Phun thuốc"), ignoring case and surrounding spaces.
-pub fn same_label(name: &str, category: &str) -> bool {
+pub(crate) fn same_label(name: &str, category: &str) -> bool {
     name.trim().to_lowercase() == category.trim().to_lowercase()
 }
 
@@ -286,7 +217,7 @@ mod tests {
 
 /// One tile of `organisms/category_grid.html`.
 #[derive(Debug, Serialize)]
-pub struct CategoryTile {
+pub(crate) struct CategoryTile {
     pub name: String,
     pub icon: String,
     pub href: String,
@@ -305,7 +236,7 @@ pub struct CategoryTile {
 /// is opened.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Fold {
+pub(crate) enum Fold {
     /// Always shown.
     Shown,
     /// Shown folded from 992 px only, where the row has more room.
@@ -330,7 +261,7 @@ pub fn tile(c: &CategoryDto, href: String) -> CategoryTile {
 
 /// How many tiles a folded row of `per_row` places shows out of `total`:
 /// all when they fit, else one place fewer, the last place being the toggle.
-pub fn folded_count(total: usize, per_row: usize) -> usize {
+pub(crate) fn folded_count(total: usize, per_row: usize) -> usize {
     if total <= per_row {
         total
     } else {
@@ -340,7 +271,7 @@ pub fn folded_count(total: usize, per_row: usize) -> usize {
 
 /// The fold of the `i`th of `total` tiles in a row of `phone` places below
 /// 992 px and `wide` from there (`phone` ≤ `wide`).
-pub fn fold_of(i: usize, total: usize, phone: usize, wide: usize) -> Fold {
+pub(crate) fn fold_of(i: usize, total: usize, phone: usize, wide: usize) -> Fold {
     if i < folded_count(total, phone) {
         Fold::Shown
     } else if i < folded_count(total, wide) {

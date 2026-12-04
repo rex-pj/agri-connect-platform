@@ -13,7 +13,7 @@ use crate::{
     requests::{CommodityRequest, ToggleActiveRequest},
 };
 
-pub struct CommodityHandler;
+pub(crate) struct CommodityHandler;
 
 impl CommodityHandler {
     /// GET /api/explore/commodities — the shown ones, by sector and order.

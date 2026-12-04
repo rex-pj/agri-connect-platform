@@ -27,9 +27,11 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::{sector_name, sector_options, CodeOption},
     middleware::auth::Viewer,
+    pages::listing::{borrowed, without_page},
     pages::{
         admin::{
             catalogue_tabs, crops::CropForm, is_refusal, render_admin, url, AdminTab, Asked,
@@ -38,14 +40,14 @@ use crate::{
         },
         forms::{reason, whole_number, FormErrors},
         listing::{past_the_end, with_query, Pagination},
-        parse_id, see_other,
+        see_other,
     },
 };
 
 /// The form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct CommodityForm {
+pub(crate) struct CommodityForm {
     pub name: String,
     /// A sector code.
     pub sector: String,
@@ -81,7 +83,7 @@ impl CommodityForm {
 }
 
 #[derive(Serialize)]
-pub struct CommodityRow {
+pub(crate) struct CommodityRow {
     pub commodity: CommodityDto,
     pub sector_label: String,
     pub href: String,
@@ -92,7 +94,7 @@ pub struct CommodityRow {
 }
 
 #[derive(Serialize)]
-pub struct CommoditiesPage {
+pub(crate) struct CommoditiesPage {
     /// The classification screen's tabs, this list's marked.
     pub tabs: Vec<AdminTab>,
     pub rows: Vec<CommodityRow>,
@@ -139,9 +141,8 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
         state.usecases.sector.named(),
     )?;
     let path = url("admin_commodities", &[])?;
-    let mut wanted_query = asked_position.query();
-    wanted_query.retain(|(k, _)| *k != "page");
-    let wanted: Vec<(&str, &str)> = wanted_query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let wanted_query = asked_position.query();
+    let wanted = without_page(&wanted_query);
     if let Some(redirect) = past_the_end(&path, &wanted, commodities.page, commodities.total_pages)
     {
         return redirect;
@@ -231,7 +232,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The commodity whose hide confirmation is open.
     pub hide: String,
     /// The commodity whose edit sheet is open.
@@ -312,13 +313,13 @@ pub async fn create(
 
 /// A crop of the commodity, linked to its page.
 #[derive(Serialize)]
-pub struct CropLink {
+pub(crate) struct CropLink {
     pub crop: CropDto,
     pub href: String,
 }
 
 #[derive(Serialize)]
-pub struct CommodityPage {
+pub(crate) struct CommodityPage {
     pub commodity: CommodityDto,
     /// Its items on the price board (hidden ones too), each with its page.
     pub crops: Vec<CropLink>,
@@ -425,7 +426,7 @@ fn redirect_to(id: i32, flash: Flash) -> Result<Response, Error> {
 fn sheet_action(position: &ListPosition, id: i32) -> Result<String, Error> {
     let query = position.query();
     let mut params = vec![("back", BACK_TO_LIST)];
-    params.extend(query.iter().map(|(k, v)| (*k, v.as_str())));
+    params.extend(borrowed(&query));
     Ok(with_query(
         &url("admin_commodity", &[("id", &id.to_string())])?,
         &params,
@@ -435,12 +436,12 @@ fn sheet_action(position: &ListPosition, id: i32) -> Result<String, Error> {
 /// The query of an edit posted from the list's sheet.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct BackQuery {
+pub(crate) struct BackQuery {
     pub back: String,
 }
 
 /// GET /admin/commodities/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -508,7 +509,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -523,7 +524,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/commodities/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

@@ -30,6 +30,7 @@ use crate::{
     app_state::AppState,
     constants::IMAGE_FIELD,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiMultipart, ApiPath, ApiQuery},
     labels::sector_label,
     middleware::auth::Viewer,
@@ -45,7 +46,6 @@ use crate::{
         dashboard::{max_upload_mb, prepare},
         forms::{reason, FormErrors},
         listing::{parse_opt, Pagination},
-        parse_id,
         product_form::{product_categories, product_commodities, ProductForm},
         see_other,
     },
@@ -53,11 +53,11 @@ use crate::{
 
 /// The id of the create sheet on a provider's supplies list (`products.html`):
 /// the provider's page links straight to it.
-pub const CREATE_SHEET: &str = "them-vat-tu";
+pub(crate) const CREATE_SHEET: &str = "them-vat-tu";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     pub provider_id: String,
     pub q: String,
@@ -81,7 +81,7 @@ pub struct ListQuery {
 }
 
 #[derive(Serialize)]
-pub struct ProductRow {
+pub(crate) struct ProductRow {
     pub product: AdminProductDto,
     /// The product's admin page.
     pub href: String,
@@ -99,7 +99,7 @@ pub struct ProductRow {
 }
 
 #[derive(Serialize)]
-pub struct ProductsPage {
+pub(crate) struct ProductsPage {
     pub total: i64,
     pub rows: Vec<ProductRow>,
     pub pagination: Option<Pagination>,
@@ -150,7 +150,7 @@ fn narrowed(
 /// The create form, shown when the list is one provider's: a supply always
 /// belongs to a provider (e.g. one with no account met on a field visit).
 #[derive(Serialize)]
-pub struct CreateForm {
+pub(crate) struct CreateForm {
     pub business_id: i32,
     pub action: String,
     pub categories: Vec<CategoryDto>,
@@ -402,7 +402,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct CreateRequest {
+pub(crate) struct CreateRequest {
     pub business_id: String,
     #[serde(flatten)]
     pub product: ProductForm,
@@ -452,7 +452,7 @@ pub async fn create(
 }
 
 #[derive(Serialize)]
-pub struct ProductPage {
+pub(crate) struct ProductPage {
     pub product: AdminProductDto,
     /// Its latest changes: who hid, edited or re-photographed it, and why.
     pub history: Vec<HistoryRow>,
@@ -572,7 +572,7 @@ async fn product_page(
 
 /// GET /admin/supplies/{id}; opened from a list, its position rides along
 /// (`ListPosition::record_href`).
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -679,7 +679,7 @@ pub async fn remove_image(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -693,7 +693,7 @@ pub struct StatusForm {
 
 /// POST /admin/supplies/{id}/status: from a list's row back to that list,
 /// from its page back to it (with the list it was opened from).
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -729,7 +729,7 @@ pub async fn change_status(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct DeleteForm {
+pub(crate) struct DeleteForm {
     pub reason: String,
     /// `list` when sent from the list's row: land back there, at `page` /
     /// `provider_id` / `q`.

@@ -19,18 +19,18 @@ pub fn role_name(locale: &Locale, code: &str, stored: &str) -> String {
 
 /// A choice of a select or a switch: its code, its word, its icon.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct CodeOption {
+pub(crate) struct CodeOption {
     pub value: String,
     pub label: String,
     pub icon: String,
 }
 
 /// The icon of a sector or an alert kind with none of its own.
-pub const SECTOR_ICON_DEFAULT: &str = "fa-layer-group";
+pub(crate) const SECTOR_ICON_DEFAULT: &str = "fa-layer-group";
 
 /// For whom and where an alert is, in words: "Chăn nuôi · Đồng Tháp",
 /// "Mọi ngành · Cả vùng".
-pub fn alert_reach(locale: &Locale, sectors: &[CodedDto], a: &AlertDto) -> String {
+pub(crate) fn alert_reach(locale: &Locale, sectors: &[CodedDto], a: &AlertDto) -> String {
     let sector = match a.sector.as_deref() {
         Some(s) => sector_name(sectors, s),
         None => locale.text("sector.all"),
@@ -44,7 +44,7 @@ pub fn alert_reach(locale: &Locale, sectors: &[CodedDto], a: &AlertDto) -> Strin
 
 /// A sector's name, from `sectors` (the stored ones); its code for one
 /// no longer there.
-pub fn sector_name(sectors: &[CodedDto], code: &str) -> String {
+pub(crate) fn sector_name(sectors: &[CodedDto], code: &str) -> String {
     sectors
         .iter()
         .find(|s| s.code == code)
@@ -52,7 +52,7 @@ pub fn sector_name(sectors: &[CodedDto], code: &str) -> String {
 }
 
 /// The sector of a row in words: its name, or "every sector" for none.
-pub fn sector_label(
+pub(crate) fn sector_label(
     state: &crate::app_state::AppState,
     sectors: &[CodedDto],
     code: Option<&str>,
@@ -64,7 +64,7 @@ pub fn sector_label(
 }
 
 /// `sectors`, in their order, for a select or a switch.
-pub fn sector_options(sectors: &[CodedDto]) -> Vec<CodeOption> {
+pub(crate) fn sector_options(sectors: &[CodedDto]) -> Vec<CodeOption> {
     sectors
         .iter()
         .map(|s| CodeOption {
@@ -83,7 +83,7 @@ fn permission_name(locale: &Locale, code: &str, stored: &str) -> String {
 }
 
 /// Replaces stored role and permission wording with the locale's.
-pub trait Worded: Sized {
+pub(crate) trait Worded: Sized {
     fn worded(self, locale: &Locale) -> Self;
 }
 

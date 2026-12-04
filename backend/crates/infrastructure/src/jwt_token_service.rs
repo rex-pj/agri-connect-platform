@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 /// HS256 is only as strong as its key; anything shorter than the hash output
 /// is brute-forceable offline from a single captured token.
-pub const MIN_SECRET_BYTES: usize = 32;
+pub(crate) const MIN_SECRET_BYTES: usize = 32;
 
 /// Wire format of the token payload. Unknown claims are ignored.
 #[derive(Debug, Serialize, Deserialize)]

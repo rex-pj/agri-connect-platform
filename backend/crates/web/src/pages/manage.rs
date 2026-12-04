@@ -17,7 +17,7 @@ use crate::{
 
 /// The public record a page shows.
 #[derive(Debug, Clone, Copy)]
-pub enum Managed {
+pub(crate) enum Managed {
     Provider,
     Service(i32),
     Product(i32),
@@ -27,15 +27,14 @@ fn link(route: &str, id: Option<i32>, icon: &'static str, label: String) -> Resu
     let id = id.map(|i| i.to_string());
     let params: Vec<(&str, &str)> = id.iter().map(|i| ("id", i.as_str())).collect();
     Ok(Link {
-        href: routes::url(route, &params)
-            .map_err(|e| Error::internal(format!("manage links: {e}")))?,
+        href: routes::url(route, &params)?,
         icon,
         label,
     })
 }
 
 /// The edit link of `what` (of the business `business_id`) for `actor`.
-pub async fn manage_link(
+pub(crate) async fn manage_link(
     state: &AppState,
     actor: Option<&Actor>,
     business_id: i32,

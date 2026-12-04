@@ -20,7 +20,7 @@ pub struct Limits {
     pub price_note: usize,
 }
 
-pub const LIMITS: Limits = Limits {
+pub(crate) const LIMITS: Limits = Limits {
     name: SERVICE_NAME_MAX,
     description: SERVICE_DESCRIPTION_MAX,
     price_note: SERVICE_PRICE_NOTE_MAX,
@@ -29,7 +29,7 @@ pub const LIMITS: Limits = Limits {
 /// The form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct ServiceForm {
+pub(crate) struct ServiceForm {
     pub category_id: String,
     pub name: String,
     pub description: String,
@@ -69,7 +69,7 @@ impl ServiceForm {
 }
 
 /// The active service categories, in display order.
-pub async fn service_categories(state: &AppState) -> Result<Vec<CategoryDto>, Error> {
+pub(crate) async fn service_categories(state: &AppState) -> Result<Vec<CategoryDto>, Error> {
     state
         .usecases
         .explore

@@ -19,12 +19,13 @@ use crate::{
     app_state::AppState,
     constants::META_DESCRIPTION_MAX_CHARS,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::ApiPath,
-    pages::cards::{cap_one, Phones},
+    middleware::phones::{cap_one, Phones},
     pages::{
         canonical_url,
         manage::{manage_link, Managed},
-        moved_permanently, parse_id,
+        moved_permanently,
         prices::commodity_href,
         provider::{
             area_of, rating_line, ContactLimits, ContactState, RatingLine, Visit, LIMITS,
@@ -39,7 +40,7 @@ use crate::{
 };
 
 #[derive(Serialize)]
-pub struct ProductPage {
+pub(crate) struct ProductPage {
     /// The provider's rating and the way to its reviews.
     pub rating: RatingLine,
     pub product: ProductDto,
@@ -115,8 +116,7 @@ pub(super) async fn render(
                 ("id", &product.category_id.to_string()),
                 ("slug", &product.category_slug),
             ],
-        )
-        .map_err(|e| Error::internal(format!("product page links: {e}")))?,
+        )?,
         meta_description: product
             .description
             .as_deref()
@@ -143,7 +143,7 @@ pub(super) async fn render(
 }
 
 /// GET /supplies/{id}
-pub async fn by_id(
+pub(crate) async fn by_id(
     State(state): State<AppState>,
     ApiPath(id): ApiPath<String>,
 ) -> Result<Response, Error> {
@@ -152,7 +152,7 @@ pub async fn by_id(
 }
 
 /// GET /supplies/{id}/{slug}
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     flash: TakeFlash,

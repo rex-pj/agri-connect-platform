@@ -16,28 +16,24 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
         canonical_url,
         listing::{parse_opt, past_the_end, with_query, Pagination},
-        parse_id,
         provider::REVIEWS_ANCHOR,
         requester_label, see_other,
         status_steps::{inquiry_steps, offers_spam, Step},
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page,
 };
 
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("inbox links: {e}")))
-}
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     /// The inquiry whose spam confirmation is open.
     pub spam: String,
@@ -59,13 +55,13 @@ pub struct InquiryRow {
 
 /// The spam confirmation: the farmer's name and where the form posts.
 #[derive(Serialize)]
-pub struct Confirm {
+pub(crate) struct Confirm {
     pub requester: String,
     pub action: String,
 }
 
 #[derive(Serialize)]
-pub struct InboxPage {
+pub(crate) struct InboxPage {
     pub rows: Vec<InquiryRow>,
     pub total: i64,
     pub new_count: i64,
@@ -165,13 +161,13 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     pub status: String,
     pub page: String,
 }
 
 /// POST /provider/inquiries/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

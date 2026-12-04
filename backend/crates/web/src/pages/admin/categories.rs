@@ -30,9 +30,11 @@ use crate::{
     app_state::AppState,
     constants::{COLOR_DEFAULT, COLOR_PRESETS},
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::{sector_name, sector_options, CodeOption},
     middleware::auth::Viewer,
+    pages::listing::{borrowed, without_page},
     pages::{
         admin::{
             catalogue_tabs, is_refusal, render_admin, url, AdminTab, CatalogueTab, EditSheet,
@@ -40,7 +42,7 @@ use crate::{
         },
         forms::{reason, whole_number, FormErrors},
         listing::{parse_opt, past_the_end, with_query, Pagination},
-        moved_permanently, parse_id, see_other,
+        moved_permanently, see_other,
     },
 };
 
@@ -50,7 +52,7 @@ use application::authz::Actor;
 /// was entered.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct CategoryForm {
+pub(crate) struct CategoryForm {
     pub category_type: String,
     pub name: String,
     pub slug: String,
@@ -119,7 +121,7 @@ const LIMITS: Limits = Limits {
 };
 
 #[derive(Serialize)]
-pub struct CategoryRow {
+pub(crate) struct CategoryRow {
     pub category: AdminCategoryDto,
     /// Its sector, worded ("every sector" when none).
     pub sector_label: String,
@@ -134,7 +136,7 @@ pub struct CategoryRow {
 /// the admin's supply list narrowed to it, or the public list of its
 /// services.
 #[derive(Serialize)]
-pub struct EditedCategory {
+pub(crate) struct EditedCategory {
     pub category: AdminCategoryDto,
     pub listings_href: String,
 }
@@ -152,7 +154,7 @@ fn tab_type(text: &str) -> &'static str {
 fn list_href(kind: &str, position: &ListPosition) -> Result<String, Error> {
     let query = position.query();
     let mut params = vec![("type", kind)];
-    params.extend(query.iter().map(|(k, v)| (*k, v.as_str())));
+    params.extend(borrowed(&query));
     Ok(with_query(&url("admin_categories", &[])?, &params))
 }
 
@@ -165,12 +167,12 @@ fn back_to(kind: &str, position: &ListPosition, flash: Flash) -> Result<Response
 
 /// The type `id` of `kind`'s edit sheet on its tab: where other admin
 /// pages lead to a type (a supply's, a filter's).
-pub fn edit_href(kind: &str, id: i32) -> Result<String, Error> {
+pub(crate) fn edit_href(kind: &str, id: i32) -> Result<String, Error> {
     ListPosition::default().edit_href("admin_categories", &[("type", kind)], id)
 }
 
 #[derive(Serialize)]
-pub struct CategoriesPage {
+pub(crate) struct CategoriesPage {
     /// How many types match, for the result bar.
     pub total: i64,
     /// The tab shown and every tab.
@@ -234,10 +236,10 @@ impl ListView {
 /// The way to what is filed under `category`.
 fn listings_href(category: &AdminCategoryDto) -> Result<String, Error> {
     if category.category_type == CATEGORY_TYPE_SERVICE {
-        url(
+        Ok(url(
             "service_category",
             &[("id", &category.id.to_string()), ("slug", &category.slug)],
-        )
+        )?)
     } else {
         ListPosition {
             category_id: category.id.to_string(),
@@ -281,12 +283,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
     let path = url("admin_categories", &[])?;
     let wanted = asked.query();
     let mut tab = vec![("type", kind)];
-    tab.extend(
-        wanted
-            .iter()
-            .filter(|(k, _)| *k != "page")
-            .map(|(k, v)| (*k, v.as_str())),
-    );
+    tab.extend(without_page(&wanted));
     if let Some(redirect) = past_the_end(&path, &tab, categories.page, categories.total_pages) {
         return redirect;
     }
@@ -392,7 +389,7 @@ async fn list_page(state: &AppState, actor: &Actor, view: ListView) -> Result<Re
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The tab: `service` or `product`.
     #[serde(rename = "type")]
     pub kind: String,
@@ -476,7 +473,7 @@ pub async fn create(
 }
 
 /// GET /admin/categories/{id}: the type's edit sheet on its tab.
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,
@@ -529,7 +526,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -543,7 +540,7 @@ pub struct StatusForm {
 }
 
 /// POST /admin/categories/{id}/status: back on the list of its type.
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

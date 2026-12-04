@@ -44,7 +44,7 @@ pub const KEY_PATTERN: &str = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$";
 /// The longest value stored (`platform_settings.value`).
 pub const SETTING_VALUE_MAX: usize = 500;
 /// A link an admin enters is opened from every page's footer: only these.
-pub const URL_SCHEME: &str = "https://";
+pub(crate) const URL_SCHEME: &str = "https://";
 /// Stored text of a switch.
 const ON: &str = "true";
 const OFF: &str = "false";
@@ -57,25 +57,25 @@ pub const BRAND_DESCRIPTION: &str = "brand.description";
 pub const BRAND_LOGO: &str = "brand.logo";
 pub const BRAND_ICON: &str = "brand.icon";
 pub const SUPPORT_PHONE: &str = "support.phone";
-pub const SUPPORT_ZALO_URL: &str = "support.zalo_url";
+pub(crate) const SUPPORT_ZALO_URL: &str = "support.zalo_url";
 pub const SUPPORT_EMAIL: &str = "support.email";
-pub const LEGAL_COMPANY_NAME: &str = "legal.company_name";
-pub const LEGAL_TAX_CODE: &str = "legal.tax_code";
-pub const LEGAL_ADDRESS: &str = "legal.address";
-pub const LEGAL_REPRESENTATIVE: &str = "legal.representative";
-pub const LEGAL_LICENSE: &str = "legal.license";
-pub const LEGAL_MOIT_URL: &str = "legal.moit_url";
+pub(crate) const LEGAL_COMPANY_NAME: &str = "legal.company_name";
+pub(crate) const LEGAL_TAX_CODE: &str = "legal.tax_code";
+pub(crate) const LEGAL_ADDRESS: &str = "legal.address";
+pub(crate) const LEGAL_REPRESENTATIVE: &str = "legal.representative";
+pub(crate) const LEGAL_LICENSE: &str = "legal.license";
+pub(crate) const LEGAL_MOIT_URL: &str = "legal.moit_url";
 pub const REGISTRATION_OPEN: &str = "access.registration_open";
-pub const JOB_POSTS_PER_CLIENT_PER_DAY: &str = "jobs.posts_per_client_per_day";
-pub const JOB_POSTS_OPEN_PER_PHONE: &str = "jobs.open_per_phone";
-pub const JOB_POST_DAYS: &str = "jobs.open_days";
-pub const JOB_NOTIFY_RADIUS_KM: &str = "jobs.notify_radius_km";
-pub const JOB_NOTIFY_MAX: &str = "jobs.notify_max";
-pub const SERVICES_PER_BUSINESS: &str = "listings.services_per_business";
-pub const PRODUCTS_PER_BUSINESS: &str = "listings.products_per_business";
-pub const REVIEW_SUSPECT_MINUTES: &str = "listings.review_suspect_minutes";
-pub const STEADY_WEEKLY_LEADS: &str = "market.steady_weekly_leads";
-pub const SPONSORED_SHOWN: &str = "market.sponsored_shown";
+pub(crate) const JOB_POSTS_PER_CLIENT_PER_DAY: &str = "jobs.posts_per_client_per_day";
+pub(crate) const JOB_POSTS_OPEN_PER_PHONE: &str = "jobs.open_per_phone";
+pub(crate) const JOB_POST_DAYS: &str = "jobs.open_days";
+pub(crate) const JOB_NOTIFY_RADIUS_KM: &str = "jobs.notify_radius_km";
+pub(crate) const JOB_NOTIFY_MAX: &str = "jobs.notify_max";
+pub(crate) const SERVICES_PER_BUSINESS: &str = "listings.services_per_business";
+pub(crate) const PRODUCTS_PER_BUSINESS: &str = "listings.products_per_business";
+pub(crate) const REVIEW_SUSPECT_MINUTES: &str = "listings.review_suspect_minutes";
+pub(crate) const STEADY_WEEKLY_LEADS: &str = "market.steady_weekly_leads";
+pub(crate) const SPONSORED_SHOWN: &str = "market.sponsored_shown";
 
 /// The sections of the settings page, in its order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -391,7 +391,7 @@ pub static SETTINGS: &[SettingDef] = &[
 const _: () = assert!(JOB_POST_DAYS_DEFAULT <= JOB_POST_KEEP_DAYS);
 
 /// The registry entry of `key`.
-pub fn definition(key: &str) -> Option<&'static SettingDef> {
+pub(crate) fn definition(key: &str) -> Option<&'static SettingDef> {
     SETTINGS.iter().find(|d| d.key == key)
 }
 
@@ -407,7 +407,7 @@ pub enum SettingValue {
 
 impl SettingValue {
     /// As stored and as a form box shows it.
-    pub fn as_text(&self) -> String {
+    pub(crate) fn as_text(&self) -> String {
         match self {
             SettingValue::Number(n) => n.to_string(),
             SettingValue::Switch(true) => ON.to_owned(),
@@ -419,7 +419,7 @@ impl SettingValue {
 }
 
 impl SettingDef {
-    pub fn default_value(&self) -> SettingValue {
+    pub(crate) fn default_value(&self) -> SettingValue {
         match self.kind {
             SettingKind::Number { default, .. } => SettingValue::Number(default),
             SettingKind::Switch { default } => SettingValue::Switch(default),
@@ -679,7 +679,7 @@ impl Settings {
     /// Whether `feature` is open to anyone at all (on, or in preview): a
     /// write of it is refused only while it is off, the gate keeping a
     /// preview to the accounts that may see it.
-    pub fn is_open(&self, feature: Feature) -> bool {
+    pub(crate) fn is_open(&self, feature: Feature) -> bool {
         self.stage(feature) != Stage::Off
     }
 
@@ -697,12 +697,12 @@ impl Settings {
     }
 
     /// Job posts one client address may send a day.
-    pub fn job_posts_per_client_per_day(&self) -> u32 {
+    pub(crate) fn job_posts_per_client_per_day(&self) -> u32 {
         u32::try_from(self.number(JOB_POSTS_PER_CLIENT_PER_DAY)).unwrap_or(u32::MAX)
     }
 
     /// Open posts one phone may have within `job_post_days`.
-    pub fn job_posts_open_per_phone(&self) -> u64 {
+    pub(crate) fn job_posts_open_per_phone(&self) -> u64 {
         u64::try_from(self.number(JOB_POSTS_OPEN_PER_PHONE)).unwrap_or_default()
     }
 
@@ -712,12 +712,12 @@ impl Settings {
     }
 
     /// How far from a job a provider is told about it, in metres.
-    pub fn job_notify_radius_m(&self) -> f64 {
+    pub(crate) fn job_notify_radius_m(&self) -> f64 {
         (self.number(JOB_NOTIFY_RADIUS_KM) * METRES_PER_KM) as f64
     }
 
     /// At most this many providers (the nearest) are emailed about one job.
-    pub fn job_notify_max(&self) -> i64 {
+    pub(crate) fn job_notify_max(&self) -> i64 {
         self.number(JOB_NOTIFY_MAX)
     }
 
@@ -742,7 +742,7 @@ impl Settings {
     }
 
     /// Sponsored shops moved up on a near-me page.
-    pub fn sponsored_shown(&self) -> usize {
+    pub(crate) fn sponsored_shown(&self) -> usize {
         usize::try_from(self.number(SPONSORED_SHOWN)).unwrap_or_default()
     }
 }

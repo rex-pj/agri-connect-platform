@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     labels::Worded,
     locale::Locale,
@@ -28,7 +29,7 @@ use crate::{
             history_rows, render_admin, url, AdminTab, HistoryRow, ListPosition, RecordHeader,
         },
         forms::{is_form_error, FormErrors},
-        moved_permanently, parse_id, see_other,
+        moved_permanently, see_other,
     },
 };
 
@@ -52,7 +53,7 @@ fn group_key(key: &str) -> &'static str {
 }
 
 #[derive(Debug, Serialize)]
-pub struct GrantGroup {
+pub(crate) struct GrantGroup {
     #[serde(skip)]
     key: &'static str,
     pub label: String,
@@ -85,17 +86,17 @@ fn ticked(form: &HashMap<String, String>) -> Vec<String> {
 }
 
 #[derive(Serialize)]
-pub struct RolesPage {
+pub(crate) struct RolesPage {
     pub tabs: Vec<AdminTab>,
     pub roles: Vec<RoleRow>,
 }
 
 /// The value of `?tab=` for every permission against every role.
-pub const TAB_PERMISSIONS: &str = "permissions";
+pub(crate) const TAB_PERMISSIONS: &str = "permissions";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct RolesQuery {
+pub(crate) struct RolesQuery {
     /// `permissions`: the second tab, the read-only grid of every role.
     pub tab: String,
 }
@@ -123,7 +124,7 @@ fn tabs(state: &AppState, grid: bool) -> Result<Vec<AdminTab>, Error> {
 }
 
 #[derive(Serialize)]
-pub struct RoleRow {
+pub(crate) struct RoleRow {
     pub role: RoleDto,
     pub granted: usize,
     pub href: String,
@@ -175,7 +176,7 @@ pub async fn list(
 }
 
 #[derive(Serialize)]
-pub struct RolePage {
+pub(crate) struct RolePage {
     pub role: RoleDto,
     /// Its name and description, the way back; no action: its grid is the
     /// page's one form.
@@ -238,7 +239,7 @@ async fn role_page(
 }
 
 /// GET /admin/roles/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -299,7 +300,7 @@ pub async fn save(
 }
 
 #[derive(Serialize)]
-pub struct PermissionsPage {
+pub(crate) struct PermissionsPage {
     pub tabs: Vec<AdminTab>,
     pub matrix: PermissionMatrixDto,
     pub role_hrefs: Vec<String>,

@@ -51,7 +51,7 @@ pub struct Link {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct Tab {
+pub(crate) struct Tab {
     #[serde(flatten)]
     pub link: Link,
     pub active: bool,
@@ -66,7 +66,7 @@ pub struct Tab {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct ProfileMenu {
+pub(crate) struct ProfileMenu {
     pub signed_in: bool,
     pub items: Vec<Link>,
     /// Where the logout form posts; only when signed in.
@@ -74,7 +74,7 @@ pub struct ProfileMenu {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct ProviderCta {
+pub(crate) struct ProviderCta {
     #[serde(flatten)]
     pub link: Link,
     pub title: String,
@@ -82,7 +82,7 @@ pub struct ProviderCta {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct Shell {
+pub(crate) struct Shell {
     pub path: String,
     pub tabs: Vec<Tab>,
     /// The footer's browse links: the pages the admin put there
@@ -137,7 +137,7 @@ pub struct Shell {
 
 /// The footer's help lines; one not set is not shown.
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-pub struct SupportLines {
+pub(crate) struct SupportLines {
     pub phone: Option<String>,
     pub zalo_url: Option<String>,
     pub email: Option<String>,
@@ -155,7 +155,7 @@ impl SupportLines {
 
 /// The legal entity's lines in the footer; one not set is not shown.
 #[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
-pub struct LegalLines {
+pub(crate) struct LegalLines {
     pub company_name: Option<String>,
     pub tax_code: Option<String>,
     pub address: Option<String>,
@@ -180,7 +180,7 @@ impl LegalLines {
 
 /// One button of the sector switch (`molecules/sector_switch.html`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct SectorChoice {
+pub(crate) struct SectorChoice {
     /// The code, empty for every sector.
     pub value: String,
     pub label: String,
@@ -193,7 +193,7 @@ const EVERY_SECTOR_ICON: &str = "fa-border-all";
 
 /// The switch's choices among the shown `sectors` for a visitor who chose
 /// `sector`: none at all while there is no sector to choose.
-pub fn sector_choices(
+pub(crate) fn sector_choices(
     locale: &Locale,
     sectors: &[CodedDto],
     sector: Option<&str>,
@@ -219,7 +219,7 @@ pub fn sector_choices(
 /// "This site is in Vietnamese. Read it in English?" with its two answers,
 /// each worded in its own language, since the visitor may read only one.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct LanguageOffer {
+pub(crate) struct LanguageOffer {
     pub text: String,
     pub accept_code: &'static str,
     pub accept_label: String,
@@ -230,7 +230,7 @@ pub struct LanguageOffer {
 /// The offer for a visitor who has not chosen a language and whose browser
 /// prefers one of ours other than the default. Either answer sets the
 /// cookie, so it shows once.
-pub fn language_offer(headers: &HeaderMap, locales: &Locales) -> Option<LanguageOffer> {
+pub(crate) fn language_offer(headers: &HeaderMap, locales: &Locales) -> Option<LanguageOffer> {
     if request_cookie(headers, LANG_COOKIE).is_some() {
         return None;
     }
@@ -336,12 +336,12 @@ fn area_of(actor: Option<&Actor>) -> Dest {
 }
 
 /// "My area" as a worded link.
-pub fn home_area(locale: &Locale, actor: Option<&Actor>) -> Link {
+pub(crate) fn home_area(locale: &Locale, actor: Option<&Actor>) -> Link {
     area_of(actor).link(locale)
 }
 
 /// Where "my area" is, for a redirect.
-pub fn home_area_href(actor: Option<&Actor>) -> String {
+pub(crate) fn home_area_href(actor: Option<&Actor>) -> String {
     url(area_of(actor).route)
 }
 
@@ -358,7 +358,7 @@ fn area_tab(actor: Option<&Actor>) -> Dest {
 /// Providers are otherwise invisible to visitors: the menu only says how to
 /// sign up, so the home page invites them, and brings signed-in providers back
 /// to their dashboard. Admins have their own panel and see nothing.
-pub fn provider_cta(locale: &Locale, actor: Option<&Actor>) -> Option<ProviderCta> {
+pub(crate) fn provider_cta(locale: &Locale, actor: Option<&Actor>) -> Option<ProviderCta> {
     let (target, title, sub) = match actor {
         None => (
             dest("register", "fa-store", "provider_cta.register"),
@@ -434,7 +434,7 @@ impl Shell {
     /// tabs and the footer's links where the admin put each feature (never
     /// one this viewer does not see), the preview strip, and no invitation
     /// to sign up while sign-ups are closed.
-    pub fn apply_settings(&mut self, locale: &Locale, settings: &Settings) {
+    pub(crate) fn apply_settings(&mut self, locale: &Locale, settings: &Settings) {
         self.support = SupportLines::of(settings);
         self.legal = LegalLines::of(settings);
         self.features = settings.features_shown(self.may_preview);
@@ -470,7 +470,7 @@ impl Shell {
     /// The footer's information pages: those this viewer may open
     /// (`pages`, `InfoPageUseCase::shown`) the admin put in the footer, and
     /// the way to all of them.
-    pub fn apply_info_pages(&mut self, pages: Vec<InfoLinkDto>) -> Result<(), Error> {
+    pub(crate) fn apply_info_pages(&mut self, pages: Vec<InfoLinkDto>) -> Result<(), Error> {
         self.info_hub = if pages.is_empty() {
             None
         } else {
@@ -492,18 +492,18 @@ impl Shell {
     }
 
     /// This viewer sees `feature`.
-    pub fn shows(&self, feature: Feature) -> bool {
+    pub(crate) fn shows(&self, feature: Feature) -> bool {
         self.features.has(feature)
     }
 
     /// A link to `href` may be drawn for this viewer: it leads to no
     /// feature it does not see.
-    pub fn shows_href(&self, href: &str) -> bool {
+    pub(crate) fn shows_href(&self, href: &str) -> bool {
         shown_href(self.features, href)
     }
 
     /// For error pages: the frame and the generic account tab, no menu.
-    pub fn without_session(locale: &Locale, path: &str, query: Option<&str>) -> Self {
+    pub(crate) fn without_session(locale: &Locale, path: &str, query: Option<&str>) -> Self {
         let search_url = url("search");
         let search_query = if path == search_url {
             // The search page has its own search box.
@@ -610,7 +610,7 @@ const BROWSE: [Browse; 8] = [
 /// The pages the frame may lead to, worded, with the feature each belongs
 /// to (`None`: always there), then the phone's account tab: what the
 /// settings' preview of the frame draws.
-pub fn browse_pages(locale: &Locale) -> (Vec<(Option<Feature>, Link)>, Link) {
+pub(crate) fn browse_pages(locale: &Locale) -> (Vec<(Option<Feature>, Link)>, Link) {
     let pages = BROWSE
         .iter()
         .map(|b| (b.feature, b.dest.link(locale)))
@@ -628,7 +628,7 @@ fn at(b: &Browse, place: Place, placed: &impl Fn(Feature, Place) -> bool) -> boo
 /// bar than its room (`Place::room`), the first in the menu's order kept:
 /// the settings refuse a save that overfills a bar, but one stored before
 /// the rule must not overflow the frame either.
-pub fn placed_pages(placed: &impl Fn(Feature, Place) -> bool) -> Vec<[bool; 3]> {
+pub(crate) fn placed_pages(placed: &impl Fn(Feature, Place) -> bool) -> Vec<[bool; 3]> {
     let mut taken = [0usize; 3];
     BROWSE
         .iter()

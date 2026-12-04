@@ -15,7 +15,8 @@ use application::{
         InquiryNotificationSubscriber, JobNotificationSubscriber,
     },
     ports::{
-        EmailService, EventBus, FileStorage, MapTiles, PasswordHasher, TokenService, ZaloGateway,
+        EmailService, EventBus, FileStorage, MapTiles, PasswordHasher, RateLimiter, TokenService,
+        ZaloGateway,
     },
     settings::SettingsReader,
     usecases::{
@@ -55,6 +56,7 @@ use infrastructure::{
     jwt_token_service::JwtTokenService,
     map_tiles::OsmMapTiles,
     markdown_renderer::PulldownMarkdownRenderer,
+    rate_limiter::InProcessRateLimiter,
     repositories::{
         admin_unit_repository::AdminUnitRepository,
         alert_repository::AlertRepository,
@@ -92,12 +94,14 @@ use tracing::{info, warn};
 use crate::{
     app_state::{AppState, UseCases},
     constants::{
-        DB_ACQUIRE_TIMEOUT_SECS, DB_MAX_CONNECTIONS, DB_STATEMENT_TIMEOUT_SECS, DEFAULT_APP_URL,
-        DEFAULT_BIND_ADDR, DEFAULT_UPLOAD_DIR, DEMO_VOLUME_PROVIDERS_DEFAULT,
-        DEMO_VOLUME_PROVIDERS_MAX, DEMO_VOLUME_SEED_DEFAULT, EVENT_ROLL_UP_EVERY_SECS,
-        HEALTHCHECK_TIMEOUT_SECS, MAP_TILE_CLIENT, MAP_TILE_TIMEOUT_SECS, MAP_TILE_URL_DEFAULT,
-        RATE_LIMIT_PRUNE_EVERY_SECS, SESSION_PURGE_EVERY_SECS, SMTP_PORT_DEFAULT, ZALO_GRAPH_URL,
-        ZALO_TIMEOUT_SECS,
+        AUTH_RATE_LIMIT_PER_MIN, DB_ACQUIRE_TIMEOUT_SECS, DB_MAX_CONNECTIONS,
+        DB_STATEMENT_TIMEOUT_SECS, DEFAULT_APP_URL, DEFAULT_BIND_ADDR, DEFAULT_UPLOAD_DIR,
+        DEMO_VOLUME_PROVIDERS_DEFAULT, DEMO_VOLUME_PROVIDERS_MAX, DEMO_VOLUME_SEED_DEFAULT,
+        EVENT_ROLL_UP_EVERY_SECS, HEALTHCHECK_TIMEOUT_SECS, MAP_TILE_CLIENT,
+        MAP_TILE_RATE_LIMIT_PER_MIN, MAP_TILE_TIMEOUT_SECS, MAP_TILE_URL_DEFAULT,
+        MEMBER_WRITE_RATE_LIMIT_PER_MIN, PUBLIC_SEARCH_RATE_LIMIT_PER_MIN,
+        PUBLIC_WRITE_RATE_LIMIT_PER_MIN, RATE_LIMIT_PRUNE_EVERY_SECS, SESSION_PURGE_EVERY_SECS,
+        SMTP_PORT_DEFAULT, UPLOAD_RATE_LIMIT_PER_MIN, ZALO_GRAPH_URL, ZALO_TIMEOUT_SECS,
     },
     locale::{Lang, Locale, Locales},
     middleware::{origin::origin_of, rate_limit::Limiters},
@@ -116,6 +120,8 @@ pub enum StartupError {
     Database(#[from] DbErr),
     #[error("{0}")]
     App(#[from] domain::Error),
+    #[error("link: {0}")]
+    Link(#[from] crate::routes::UrlError),
     #[error("locale file: {0}")]
     Locale(#[from] toml::de::Error),
     #[error("logging: {0}")]
@@ -304,6 +310,35 @@ fn email_service(
         texts,
         settings,
     })?))
+}
+
+/// The request budgets, counted in this process's memory
+/// (`InProcessRateLimiter`): one budget per router area.
+pub(crate) fn in_process_limiters() -> Limiters {
+    let per_minute = |n| -> Arc<dyn RateLimiter> { Arc::new(InProcessRateLimiter::per_minute(n)) };
+    Limiters {
+        auth: per_minute(AUTH_RATE_LIMIT_PER_MIN),
+        public_write: per_minute(PUBLIC_WRITE_RATE_LIMIT_PER_MIN),
+        public_search: per_minute(PUBLIC_SEARCH_RATE_LIMIT_PER_MIN),
+        member_write: per_minute(MEMBER_WRITE_RATE_LIMIT_PER_MIN),
+        map_tiles: per_minute(MAP_TILE_RATE_LIMIT_PER_MIN),
+        upload: per_minute(UPLOAD_RATE_LIMIT_PER_MIN),
+    }
+}
+
+/// No CORS, no proxy, plain HTTP, in-process budgets: what the tests build
+/// a router with, overriding only what they check.
+impl Default for RouterConfig {
+    fn default() -> Self {
+        Self {
+            cors_origins: Vec::new(),
+            https: false,
+            trusted_proxy_hops: 0,
+            allowed_origins: Vec::new(),
+            api_origins: Vec::new(),
+            limiters: in_process_limiters(),
+        }
+    }
 }
 
 /// `CORS_ORIGINS` (comma-separated) and `HTTPS_ENABLED`. A malformed origin
@@ -605,11 +640,9 @@ pub fn build_state(wiring: Wiring) -> Result<AppState, StartupError> {
     let health_repo = Arc::new(HealthRepository::new(Arc::clone(&db)));
 
     // The inbox the "new inquiry" email links to, from the route table.
-    let inbox_path = routes::url("provider_inquiries", &[])
-        .map_err(|e| domain::Error::internal(format!("route provider_inquiries: {e}")))?;
+    let inbox_path = routes::url("provider_inquiries", &[])?;
     // The jobs page the "a job near you" email links to.
-    let jobs_path = routes::url("provider_jobs", &[])
-        .map_err(|e| domain::Error::internal(format!("route provider_jobs: {e}")))?;
+    let jobs_path = routes::url("provider_jobs", &[])?;
     let job_repo = Arc::new(JobRepository::new(Arc::clone(&db)));
     let setting_repo = Arc::new(SettingRepository::new(Arc::clone(&db)));
     // Every use case that follows a setting reads it through this, on each use.
@@ -975,7 +1008,7 @@ pub async fn start() -> Result<(), StartupError> {
         }
     });
 
-    let limiters = Limiters::in_process();
+    let limiters = in_process_limiters();
     let pruned = limiters.clone();
     let repeats = state.usecases.clone();
     tokio::spawn(async move {

@@ -59,7 +59,7 @@ impl Stage {
 
     /// Whether a viewer sees it; `may_preview`: the viewer holds
     /// `feature.preview`.
-    pub const fn shown_to(self, may_preview: bool) -> bool {
+    pub(crate) const fn shown_to(self, may_preview: bool) -> bool {
         match self {
             Stage::On => true,
             Stage::Preview => may_preview,
@@ -145,12 +145,6 @@ impl Feature {
             Feature::Articles => "fa-newspaper",
         }
     }
-
-    /// Whether it has a page of its own to lead to from the menus (the
-    /// reviews live on the provider pages: no menu entry).
-    pub const fn has_page(self) -> bool {
-        !matches!(self, Feature::Reviews)
-    }
 }
 
 /// Where a feature's page may be led to from the frame, each place a switch
@@ -170,11 +164,11 @@ pub enum Place {
 
 /// The features a phone's tab bar has room for, beside home, the services
 /// and the account (five tabs in all).
-pub const PHONE_TABS_MAX: usize = 2;
+pub(crate) const PHONE_TABS_MAX: usize = 2;
 /// The features the wide top bar has room for, beside home and the services,
 /// between the brand and the search, language and account buttons of a
 /// 1280 px screen (six tabs in all).
-pub const TOP_TABS_MAX: usize = 4;
+pub(crate) const TOP_TABS_MAX: usize = 4;
 
 impl Place {
     pub const ALL: [Place; 3] = [Place::Top, Place::Phone, Place::Footer];
@@ -354,6 +348,12 @@ mod tests {
         assert!(!Stage::Off.shown_to(true));
     }
 
+    /// Whether a feature has a page of its own to lead to from the menus (the
+    /// reviews live on the provider pages: no menu entry).
+    fn has_page(f: Feature) -> bool {
+        !matches!(f, Feature::Reviews)
+    }
+
     #[test]
     fn every_feature_with_a_page_has_each_place_once_and_the_phone_fits() {
         let mut keys = HashSet::new();
@@ -363,13 +363,7 @@ mod tests {
                     .iter()
                     .filter(|x| x.feature == f && x.place == p)
                     .count();
-                assert_eq!(
-                    found,
-                    usize::from(f.has_page()),
-                    "{} {}",
-                    f.code(),
-                    p.code()
-                );
+                assert_eq!(found, usize::from(has_page(f)), "{} {}", f.code(), p.code());
             }
         }
         for p in PLACEMENTS {

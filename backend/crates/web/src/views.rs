@@ -50,7 +50,7 @@ struct TemplateFiles;
 
 #[derive(RustEmbed)]
 #[folder = "static/"]
-pub struct StaticFiles;
+pub(crate) struct StaticFiles;
 
 /// Policy for every HTML page. `script-src 'self'` holds because Alpine is
 /// the CSP build (no `new Function`); swapping in the standard Alpine build
@@ -82,7 +82,7 @@ impl SiteConfig {
     /// (the request's, `None` outside one), each empty one falling back on
     /// this deployment's name or `locale`'s words. The one definition of
     /// those defaults: the settings page shows them in its empty boxes.
-    pub fn branded(&self, locale: &Locale, settings: Option<&Settings>) -> Site {
+    pub(crate) fn branded(&self, locale: &Locale, settings: Option<&Settings>) -> Site {
         let text = |chosen: Option<&str>, key: &str| {
             chosen.map_or_else(|| locale.text(key), str::to_owned)
         };
@@ -102,7 +102,7 @@ impl SiteConfig {
 /// The site identity every template sees (`site`). The footer's help lines
 /// are settings too (`Shell::support`).
 #[derive(Debug, Clone, Serialize)]
-pub struct Site {
+pub(crate) struct Site {
     pub name: String,
     /// The home page's title after the name, and under the name on the
     /// sign-in card.
@@ -607,7 +607,7 @@ const MOTORBIKE_KMH: f64 = 30.0;
 
 /// Metres under a kilometre, otherwise kilometres with one decimal and the
 /// ride time: farmers judge a provider by "how long to get here".
-pub fn format_distance(locale: &Locale, metres: f64) -> String {
+pub(crate) fn format_distance(locale: &Locale, metres: f64) -> String {
     if metres < 1000.0 {
         return locale.text_with("distance.metres", &[("metres", &metres.round())]);
     }
@@ -620,14 +620,14 @@ pub fn format_distance(locale: &Locale, metres: f64) -> String {
 }
 
 /// `28000` → `28.000 ₫`, the way Vietnamese shops write prices.
-pub fn format_vnd(amount: i64) -> String {
+pub(crate) fn format_vnd(amount: i64) -> String {
     format!("{} ₫", format_number(amount))
 }
 
 /// A service's free-text price as shown: a bare amount ("100000", "100.000")
 /// reads as `100.000 ₫`; anything with words ("Từ 500.000đ/công", "Liên
 /// hệ") is the provider's own and shown as typed.
-pub fn format_price_note(note: &str) -> String {
+pub(crate) fn format_price_note(note: &str) -> String {
     let note = note.trim();
     let digits: String = note
         .chars()
@@ -640,7 +640,7 @@ pub fn format_price_note(note: &str) -> String {
 }
 
 /// `1234567` → `1.234.567`: Vietnamese groups thousands with dots.
-pub fn format_number(n: i64) -> String {
+pub(crate) fn format_number(n: i64) -> String {
     let digits = n.unsigned_abs().to_string();
     let mut grouped = String::new();
     for (i, ch) in digits.chars().enumerate() {
@@ -655,7 +655,7 @@ pub fn format_number(n: i64) -> String {
 
 /// `0912345678` → `0912 345 678`, easy to read aloud or dial by hand. Any
 /// other shape is shown as stored.
-pub fn format_phone(phone: &str) -> String {
+pub(crate) fn format_phone(phone: &str) -> String {
     let p = phone.trim();
     if is_valid_vn_phone(p) {
         format!("{} {} {}", &p[..4], &p[4..7], &p[7..])
@@ -665,7 +665,7 @@ pub fn format_phone(phone: &str) -> String {
 }
 
 /// The Zalo chat with the account behind `phone`.
-pub fn zalo_chat_url(phone: &str) -> String {
+pub(crate) fn zalo_chat_url(phone: &str) -> String {
     format!("{ZALO_CHAT_URL}{}", phone.trim())
 }
 
@@ -677,7 +677,7 @@ pub fn vn_year(instant: DateTime<Utc>) -> i32 {
     }
 }
 
-pub fn format_vn_datetime(instant: DateTime<Utc>) -> String {
+pub(crate) fn format_vn_datetime(instant: DateTime<Utc>) -> String {
     match FixedOffset::east_opt(VN_UTC_OFFSET_SECS) {
         Some(offset) => instant
             .with_timezone(&offset)
@@ -705,7 +705,7 @@ fn page_headers(headers: &mut HeaderMap) {
 }
 
 /// Renders `template` with the shared context and page headers.
-pub fn render_page<T: Serialize>(
+pub(crate) fn render_page<T: Serialize>(
     state: &AppState,
     shell: &Shell,
     template: &str,
@@ -714,7 +714,7 @@ pub fn render_page<T: Serialize>(
     render_page_status(state, shell, StatusCode::OK, template, page)
 }
 
-pub fn render_page_status<T: Serialize>(
+pub(crate) fn render_page_status<T: Serialize>(
     state: &AppState,
     shell: &Shell,
     status: StatusCode,
@@ -743,7 +743,7 @@ fn content_type(path: &str) -> &'static str {
 /// GET /static/{*path}. A request carrying the current `?v=` is cached for a
 /// year; `asset_url` changes `v` whenever the file changes, so the cache can
 /// never serve a stale stylesheet against new markup.
-pub async fn static_file(
+pub(crate) async fn static_file(
     ApiPath(path): ApiPath<String>,
     axum::extract::RawQuery(query): axum::extract::RawQuery,
 ) -> Result<Response, Error> {
@@ -754,7 +754,7 @@ pub async fn static_file(
 /// the page's `<link rel="icon">`. The icon an admin uploaded (else the
 /// logo) as a redirect to its file, else the built-in one. Unversioned, so
 /// cached briefly either way: a new icon shows within the hour.
-pub async fn favicon(State(state): State<AppState>) -> Result<Response, Error> {
+pub(crate) async fn favicon(State(state): State<AppState>) -> Result<Response, Error> {
     // An asset path: the request read no settings (`page_settings`), and a
     // failed read serves the built-in icon rather than an error.
     let uploaded = state
@@ -767,8 +767,7 @@ pub async fn favicon(State(state): State<AppState>) -> Result<Response, Error> {
     let Some(id) = uploaded else {
         return serve_static(FAVICON, None);
     };
-    let location = routes::url("file_thumb", &[("id", &id.to_string())])
-        .map_err(|e| Error::internal(format!("favicon link: {e}")))?;
+    let location = routes::url("file_thumb", &[("id", &id.to_string())])?;
     let mut response = StatusCode::FOUND.into_response();
     let headers = response.headers_mut();
     headers.insert(
@@ -787,10 +786,10 @@ pub async fn favicon(State(state): State<AppState>) -> Result<Response, Error> {
 const FAVICON_REDIRECT_CACHE: &str = "public, max-age=3600";
 
 /// The static file the root `/favicon.ico` serves.
-pub const FAVICON: &str = "favicon.ico";
+pub(crate) const FAVICON: &str = "favicon.ico";
 
 /// The root address of the favicon; never a page, never needs a session.
-pub const FAVICON_PATH: &str = "/favicon.ico";
+pub(crate) const FAVICON_PATH: &str = "/favicon.ico";
 
 fn serve_static(path: &str, query: Option<&str>) -> Result<Response, Error> {
     // Licence and provenance files are for the repository, not the web.

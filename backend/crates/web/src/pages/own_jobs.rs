@@ -16,23 +16,19 @@ use crate::{
         listing::{parse_opt, past_the_end, Pagination},
         see_other,
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page,
 };
 
-fn url(name: &str) -> Result<String, Error> {
-    routes::url(name, &[]).map_err(|e| Error::internal(format!("own jobs links: {e}")))
-}
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
 }
 
 #[derive(Serialize)]
-pub struct OwnJobsPage {
+pub(crate) struct OwnJobsPage {
     pub jobs: Vec<JobPostDto>,
     pub total: i64,
     pub pagination: Option<Pagination>,
@@ -48,7 +44,7 @@ pub async fn list(
     ApiQuery(q): ApiQuery<ListQuery>,
 ) -> Result<Response, Error> {
     let Some(actor) = viewer else {
-        return see_other(&url("login")?);
+        return see_other(&url("login", &[])?);
     };
     let (jobs, settings) = tokio::try_join!(
         state
@@ -57,7 +53,7 @@ pub async fn list(
             .list_own(&actor, parse_opt(&q.page).unwrap_or(1)),
         state.usecases.settings.current()
     )?;
-    let path = url("provider_jobs")?;
+    let path = url("provider_jobs", &[])?;
     if let Some(redirect) = past_the_end(&path, &[], jobs.page, jobs.total_pages) {
         return redirect;
     }
@@ -66,7 +62,7 @@ pub async fn list(
         total: jobs.total,
         jobs: jobs.items,
         days: settings.job_post_days(),
-        dashboard_href: url("provider_dashboard")?,
+        dashboard_href: url("provider_dashboard", &[])?,
     };
     render_page(&state, &shell, "pages/own_jobs.html", &page)
 }

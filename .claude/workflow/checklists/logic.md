@@ -20,7 +20,7 @@ Project-only items, scored with the plugin's base and stack items. One item per 
 - [ ] AC-LG-11 - One definition of a lead (call and Zalo taps, inquiries without spam): the dashboard's weekly table, the demand report (page, CSV, JSON), a partner's report and an area's line (`area_progress`, the report's sum row) agree on the same data - T: compare them on the demo data
 - [ ] AC-LG-12 - Demand suppression (`aggregate`): no hidden figure can be recovered from the shown ones and the totals; `at_least` is the shown parts plus one - a property test over random grids
 - [ ] AC-LG-13 - Public visibility (`live_public`): a service shows only when shown, not deleted, its category shown and its business live; hiding a commodity takes its crops off the board; the same rule on pages and the JSON API - T
-- [ ] AC-LG-14 - The sector rule (`listing::list_sector`): pages and JSON alike; a chosen category or typed search never narrowed - T
+- [ ] AC-LG-14 - The sector rule (`inputs::list_sector`): pages and JSON alike; a chosen category or typed search never narrowed - T
 - [ ] AC-LG-15 - Demo scope (`DemoScope`): the admin's report counts demo data while loaded and says so; a real partner's never; a demo partner's only demo; a demo job post reaches only a demo business - T: `it/demo_data.rs`
 
 ## Data invariants (read-only queries on the demo data at volume)

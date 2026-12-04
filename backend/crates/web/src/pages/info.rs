@@ -18,9 +18,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app_state::AppState,
+    extract::parse_id,
     extract::{ApiPath, ApiQuery},
-    pages::parse_id,
-    routes,
+    pages::routes::url,
     shell::Shell,
     views::render_page,
 };
@@ -28,20 +28,16 @@ use crate::{
 const ROBOTS: HeaderName = HeaderName::from_static("x-robots-tag");
 const NOINDEX: HeaderValue = HeaderValue::from_static("noindex");
 
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("info links: {e}")))
-}
-
 /// One group of the hub and the footer: its code (its title's key) and its
 /// pages.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct InfoGroup {
+pub(crate) struct InfoGroup {
     pub code: &'static str,
     pub links: Vec<InfoLink>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct InfoLink {
+pub(crate) struct InfoLink {
     pub href: String,
     pub title: String,
     pub icon: Option<String>,
@@ -88,7 +84,7 @@ pub async fn hub(shell: Shell, State(state): State<AppState>) -> Result<Response
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct VersionQuery {
+pub(crate) struct VersionQuery {
     /// An earlier version's id.
     pub version: String,
 }
@@ -122,7 +118,7 @@ struct InfoPageView {
 }
 
 /// GET /info/{code}
-pub async fn show(
+pub(crate) async fn show(
     mut shell: Shell,
     State(state): State<AppState>,
     ApiPath(code): ApiPath<String>,

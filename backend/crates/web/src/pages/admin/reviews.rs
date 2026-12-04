@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiPath, ApiQuery},
     middleware::auth::Viewer,
     pages::{
@@ -25,13 +26,13 @@ use crate::{
         },
         forms::reason,
         listing::{parse_opt, Pagination},
-        parse_id, see_other,
+        see_other,
     },
 };
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     pub provider_id: String,
     /// Waiting / shown, the words searched, the order asked.
@@ -50,7 +51,7 @@ pub struct ListQuery {
 }
 
 #[derive(Serialize)]
-pub struct ReviewRow {
+pub(crate) struct ReviewRow {
     pub review: AdminReviewDto,
     pub provider_href: String,
     pub hide_href: String,
@@ -59,13 +60,13 @@ pub struct ReviewRow {
 
 /// The hide confirmation open on this render.
 #[derive(Serialize)]
-pub struct Confirm {
+pub(crate) struct Confirm {
     pub reviewer: String,
     pub action: String,
 }
 
 #[derive(Serialize)]
-pub struct ReviewsPage {
+pub(crate) struct ReviewsPage {
     pub total: i64,
     pub rows: Vec<ReviewRow>,
     pub pagination: Option<Pagination>,
@@ -213,7 +214,7 @@ pub async fn list(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct VisibilityForm {
+pub(crate) struct VisibilityForm {
     /// "true" to show, "false" to hide.
     pub is_visible: String,
     pub reason: String,
@@ -230,7 +231,7 @@ pub struct VisibilityForm {
 }
 
 /// POST /admin/reviews/{id}/visibility
-pub async fn change_visibility(
+pub(crate) async fn change_visibility(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

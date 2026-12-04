@@ -7,7 +7,7 @@
 //! they live here and not in the locale files.
 
 /// Each group: words that name the same thing, lowercase, with diacritics.
-pub const SYNONYMS: &[&[&str]] = &[
+pub(crate) const SYNONYMS: &[&[&str]] = &[
     &["heo", "lợn"],
     &["bắp", "ngô"],
     &["tôm thẻ", "tôm chân trắng"],

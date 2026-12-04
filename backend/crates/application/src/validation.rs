@@ -72,9 +72,9 @@ pub fn sector(text: &str, known: &[CodedEntry]) -> Result<Option<String>> {
 }
 
 /// Digits of a Vietnamese mobile number as kept: 0 and nine more.
-pub const VN_PHONE_DIGITS: usize = 10;
+pub(crate) const VN_PHONE_DIGITS: usize = 10;
 /// Vietnam's calling code, as an international number starts.
-pub const VN_CALLING_CODE: &str = "84";
+pub(crate) const VN_CALLING_CODE: &str = "84";
 
 /// `is_valid_vn_phone` as an HTML `pattern`: the forms stop a wrong number
 /// before it is sent (the rule above still decides).
@@ -91,7 +91,7 @@ pub fn is_valid_vn_phone(phone: &str) -> bool {
         && phone.chars().all(|c| c.is_ascii_digit())
 }
 
-pub fn validate_phone(phone: &str) -> Result<()> {
+pub(crate) fn validate_phone(phone: &str) -> Result<()> {
     if is_valid_vn_phone(phone) {
         Ok(())
     } else {
@@ -121,7 +121,7 @@ pub fn validate_email(email: &str) -> Result<()> {
     }
 }
 
-pub fn validate_password(password: &str) -> Result<()> {
+pub(crate) fn validate_password(password: &str) -> Result<()> {
     if password.chars().count() < PASSWORD_MIN_CHARS {
         return Err(Error::new(ErrorCode::PasswordTooShort).with_param("min", PASSWORD_MIN_CHARS));
     }
@@ -147,7 +147,7 @@ fn is_common_password(password: &str) -> bool {
     repeated || COMMON_PASSWORDS.lines().any(|line| line.trim() == lower)
 }
 
-pub fn validate_coordinates(lat: f64, lng: f64) -> Result<()> {
+pub(crate) fn validate_coordinates(lat: f64, lng: f64) -> Result<()> {
     if (LAT_MIN..=LAT_MAX).contains(&lat) && (LNG_MIN..=LNG_MAX).contains(&lng) {
         Ok(())
     } else {
@@ -161,7 +161,7 @@ pub fn point_wkt(lat: f64, lng: f64) -> String {
 }
 
 /// A product price, when given, must be a positive number of đồng.
-pub fn validate_price(price: Option<i64>) -> Result<()> {
+pub(crate) fn validate_price(price: Option<i64>) -> Result<()> {
     match price {
         Some(p) if p <= 0 => Err(Error::new(ErrorCode::InvalidPrice)),
         _ => Ok(()),
@@ -171,7 +171,7 @@ pub fn validate_price(price: Option<i64>) -> Result<()> {
 /// Trims and maps blank input to `None`, so optional text fields never store "".
 /// A URL slug: lowercase ASCII letters and digits in hyphen-separated words.
 /// Anything else would make a category URL that needs escaping or breaks.
-pub fn validate_slug(slug: &str) -> Result<()> {
+pub(crate) fn validate_slug(slug: &str) -> Result<()> {
     let ok = !slug.is_empty()
         && slug.split('-').all(|word| {
             !word.is_empty()
@@ -188,7 +188,7 @@ pub fn validate_slug(slug: &str) -> Result<()> {
 
 /// At most `max` characters (not bytes): the database column's size, so an
 /// overlong value is a field message instead of a failed INSERT.
-pub fn max_chars(value: &str, max: usize) -> Result<()> {
+pub(crate) fn max_chars(value: &str, max: usize) -> Result<()> {
     if value.chars().count() <= max {
         Ok(())
     } else {
@@ -197,7 +197,7 @@ pub fn max_chars(value: &str, max: usize) -> Result<()> {
 }
 
 /// `max_chars` for an optional box: nothing typed is never too long.
-pub fn max_chars_opt(value: &Option<String>, max: usize) -> Result<()> {
+pub(crate) fn max_chars_opt(value: &Option<String>, max: usize) -> Result<()> {
     value.as_deref().map_or(Ok(()), |v| max_chars(v, max))
 }
 
@@ -212,7 +212,7 @@ pub fn one_line(text: &str) -> String {
         .join(" ")
 }
 
-pub fn non_blank(value: Option<String>) -> Option<String> {
+pub(crate) fn non_blank(value: Option<String>) -> Option<String> {
     value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
@@ -220,7 +220,7 @@ pub fn non_blank(value: Option<String>) -> Option<String> {
 /// least `SEARCH_QUERY_MIN` characters. A single letter is in nearly every
 /// name, so it finds nothing a farmer could use, and no index can answer it:
 /// the database would compare every row.
-pub fn search_text(typed: Option<String>) -> Result<Option<String>> {
+pub(crate) fn search_text(typed: Option<String>) -> Result<Option<String>> {
     match non_blank(typed) {
         Some(words) if words.chars().count() < SEARCH_QUERY_MIN => {
             Err(Error::new(ErrorCode::SearchTooShort).with_param("min", SEARCH_QUERY_MIN))
@@ -231,7 +231,7 @@ pub fn search_text(typed: Option<String>) -> Result<Option<String>> {
 
 /// A list's status filter as typed (the JSON API's `status`): blank is none,
 /// one of `states` is that one, anything else is `invalid` on `status`.
-pub fn typed_state(
+pub(crate) fn typed_state(
     states: &[&'static str],
     typed: Option<&str>,
     invalid: ErrorCode,

@@ -37,9 +37,9 @@ use crate::{
 };
 
 /// Where a version stands on a day (`InfoRevisionDto.state`).
-pub const REVISION_IN_FORCE: &str = "in_force";
-pub const REVISION_UPCOMING: &str = "upcoming";
-pub const REVISION_PAST: &str = "past";
+pub(crate) const REVISION_IN_FORCE: &str = "in_force";
+pub(crate) const REVISION_UPCOMING: &str = "upcoming";
+pub(crate) const REVISION_PAST: &str = "past";
 /// How many numbered addresses are tried before giving up.
 const CODE_TRIES: u32 = 100;
 

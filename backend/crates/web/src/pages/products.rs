@@ -3,6 +3,7 @@
 //!
 //! Both are plain GET forms and links: every filter and page is in the URL.
 
+use application::inputs::list_sector;
 use application::outputs::{CategoryDto, CommodityDto, ProductBrowseResponse};
 use axum::{extract::State, response::Response};
 use domain::{
@@ -13,19 +14,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app_state::AppState,
+    extract::parse_id,
     extract::{ApiPath, ApiQuery},
+    middleware::phones::{capped, Phones},
     pages::{
-        cards::{capped, Phones},
-        explore::TAB_PRODUCTS,
+        listing::Tab,
         listing::{
-            category_sub, chips, find_category, in_sector, list_sector, parse_opt, parse_price,
-            past_the_end, redirect_to_canonical, sector_links, typed_sector, with_query,
-            FilterForm, Pagination, PriceRange, SectorLink, SortChip,
+            category_sub, chips, find_category, in_sector, parse_opt, parse_price, past_the_end,
+            redirect_to_canonical, sector_links, typed_sector, with_query, FilterForm, Pagination,
+            PriceRange, SectorLink, SortChip,
         },
-        parse_id,
         services::near_me_sub,
     },
-    routes,
+    routes::url,
     shell::Shell,
     views::render_page,
 };
@@ -35,7 +36,7 @@ const PRODUCT_CATEGORY_TYPE: &str = "product";
 /// Everything as text: a hand-edited URL must give a page, not a 400.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub q: String,
     pub category_id: String,
     /// A commodity id: the supplies for it (and those for every one).
@@ -49,7 +50,7 @@ pub struct ListQuery {
 }
 
 #[derive(Serialize)]
-pub struct ProductsPage {
+pub(crate) struct ProductsPage {
     pub title: String,
     pub icon: String,
     pub sub: String,
@@ -74,13 +75,12 @@ pub struct ProductsPage {
     pub geo_sub: String,
 }
 
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("products links: {e}")))
-}
-
 /// The near-me page on its products tab.
 fn near_me_products() -> Result<String, Error> {
-    Ok(with_query(&url("explore", &[])?, &[("tab", TAB_PRODUCTS)]))
+    Ok(with_query(
+        &url("explore", &[])?,
+        &[("tab", Tab::Products.as_str())],
+    ))
 }
 
 fn sort_label(sort: ProductSort) -> &'static str {

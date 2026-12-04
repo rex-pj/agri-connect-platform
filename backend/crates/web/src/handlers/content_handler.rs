@@ -16,16 +16,16 @@ use crate::{
 
 /// The text a preview renders.
 #[derive(Debug, Deserialize)]
-pub struct PreviewRequest {
+pub(crate) struct PreviewRequest {
     #[serde(default)]
     pub text: String,
 }
 
-pub struct ContentHandler;
+pub(crate) struct ContentHandler;
 
 impl ContentHandler {
     /// GET /api/admin/info-pages/slug: a free address for the page form.
-    pub async fn info_page_slug(
+    pub(crate) async fn info_page_slug(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<SlugSuggestionQuery>,
@@ -41,7 +41,7 @@ impl ContentHandler {
     }
 
     /// GET /api/admin/articles/slug: the last part of an article's address.
-    pub async fn article_slug(
+    pub(crate) async fn article_slug(
         MaybeActor(actor): MaybeActor,
         State(state): State<AppState>,
         ApiQuery(q): ApiQuery<SlugSuggestionQuery>,

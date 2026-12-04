@@ -22,7 +22,7 @@ const LANG_COOKIE_MAX_AGE_SECS: u32 = 365 * 24 * 3600;
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct LanguageForm {
+pub(crate) struct LanguageForm {
     pub lang: String,
     /// The page the switch was on (path and query).
     pub back: String,
@@ -43,9 +43,7 @@ fn local_path(back: &str) -> Option<&str> {
 pub(super) fn back_to(back: &str) -> Result<String, Error> {
     match local_path(back) {
         Some(path) => Ok(path.to_owned()),
-        None => {
-            routes::url("home", &[]).map_err(|e| Error::internal(format!("language links: {e}")))
-        }
+        None => Ok(routes::url("home", &[])?),
     }
 }
 

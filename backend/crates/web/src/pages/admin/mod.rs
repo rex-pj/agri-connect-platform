@@ -53,18 +53,20 @@ use crate::{
     constants::IMAGE_FIELD,
     cookies::Flash,
     locale::Locale,
+    pages::listing::{borrowed, without_page},
     pages::{
         forms::{is_form_error, FormErrors},
         listing::{parse_opt, with_query, Pagination},
         see_other,
     },
     routes,
+    routes::url,
     shell::{Link, ProfileMenu, Shell},
     views::render_page_status,
 };
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct NavItem {
+pub(crate) struct NavItem {
     pub href: String,
     pub icon: &'static str,
     pub label: String,
@@ -75,7 +77,7 @@ pub struct NavItem {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct NavGroup {
+pub(crate) struct NavGroup {
     /// `None` for top-level entries (the dashboard).
     pub label: Option<String>,
     /// The group's stable name (its label's text key), under which the
@@ -86,7 +88,7 @@ pub struct NavGroup {
 
 /// The admin frame: who is signed in and the menu they may use.
 #[derive(Debug, Clone, Serialize)]
-pub struct AdminNav {
+pub(crate) struct AdminNav {
     /// Who is signed in: the full name, else the email.
     pub name: String,
     /// The bar's account menu (the same molecule as the app's): the profile,
@@ -262,7 +264,7 @@ const MENU: &[(Option<&str>, &[Entry])] = &[
 /// The address of the menu entry `route`, when `actor` may open it: the
 /// menu's own permission, so a link elsewhere (a dashboard card) never
 /// leads where the menu would not.
-pub fn menu_href(actor: &Actor, route: &str) -> Option<String> {
+pub(crate) fn menu_href(actor: &Actor, route: &str) -> Option<String> {
     MENU.iter()
         .flat_map(|(_, entries)| entries.iter())
         .find(|(r, _, _, perm)| *r == route && actor.can(perm))
@@ -322,7 +324,7 @@ fn keywords(locale: &Locale, route: &str) -> String {
 /// A tab of the classification screen: the sectors, then what is filed under
 /// a sector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CatalogueTab {
+pub(crate) enum CatalogueTab {
     Sectors,
     Commodities,
     ServiceTypes,
@@ -331,7 +333,10 @@ pub enum CatalogueTab {
 
 /// The classification's tabs, the same on its four lists, `current` marked:
 /// each list keeps its own address.
-pub fn catalogue_tabs(state: &AppState, current: CatalogueTab) -> Result<Vec<AdminTab>, Error> {
+pub(crate) fn catalogue_tabs(
+    state: &AppState,
+    current: CatalogueTab,
+) -> Result<Vec<AdminTab>, Error> {
     let categories = url("admin_categories", &[])?;
     let of_type = |kind: &str| with_query(&categories, &[("type", kind)]);
     let tabs = [
@@ -368,7 +373,7 @@ pub fn catalogue_tabs(state: &AppState, current: CatalogueTab) -> Result<Vec<Adm
 }
 
 /// The edit sheet of the sector `code` names; none for every sector.
-pub fn sector_href(
+pub(crate) fn sector_href(
     sectors: &[application::outputs::CodedDto],
     code: Option<&str>,
 ) -> Result<Option<String>, Error> {
@@ -446,7 +451,7 @@ struct AdminPage<'a, T: Serialize> {
 }
 
 /// Renders an admin page for `actor` at `path`.
-pub fn render_admin<T: Serialize>(
+pub(crate) fn render_admin<T: Serialize>(
     state: &AppState,
     actor: &Actor,
     path: &str,
@@ -467,16 +472,12 @@ pub fn render_admin<T: Serialize>(
     )
 }
 
-pub fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("admin links: {e}")))
-}
-
 /// The admin page of an account linked to a record (a provider's managing
 /// account, a partner's report account), when the visitor may read accounts.
-pub fn user_href(actor: &Actor, user_id: Option<i32>) -> Result<Option<String>, Error> {
+pub(crate) fn user_href(actor: &Actor, user_id: Option<i32>) -> Result<Option<String>, Error> {
     match user_id {
         Some(id) if actor.can(PERM_USER_READ) => {
-            Some(url("admin_user", &[("id", &id.to_string())])).transpose()
+            Ok(Some(url("admin_user", &[("id", &id.to_string())])?))
         }
         _ => Ok(None),
     }
@@ -485,13 +486,13 @@ pub fn user_href(actor: &Actor, user_id: Option<i32>) -> Result<Option<String>, 
 /// A refusal the admin can act on from the page (a broken rule, a conflict):
 /// the page is re-shown with it. A missing permission is not one: it gets
 /// the 403 page.
-pub fn is_refusal(err: &Error) -> bool {
+pub(crate) fn is_refusal(err: &Error) -> bool {
     is_form_error(err) && err.code() != ErrorCode::PermissionDenied
 }
 
 /// How an edit page comes back: fresh (with a flash), or after a refused
 /// change (with the values as typed and the messages).
-pub struct Outcome<F> {
+pub(crate) struct Outcome<F> {
     /// The values as typed; `None` shows the stored ones.
     pub form: Option<F>,
     pub errors: FormErrors,
@@ -526,7 +527,7 @@ impl<F> Outcome<F> {
 
     /// A refused photo (wrong type, too large): the boxes as typed, the
     /// message on the photo box (a file box never keeps its file).
-    pub fn photo_refused(state: &AppState, err: &Error, form: F) -> Self {
+    pub(crate) fn photo_refused(state: &AppState, err: &Error, form: F) -> Self {
         Self {
             form: Some(form),
             errors: FormErrors::on_field(state, err, IMAGE_FIELD),
@@ -541,7 +542,7 @@ impl<F> Outcome<F> {
 /// audit code (templates pick the latest of a kind by it), `label` its words
 /// (`audit.<action>`, the code itself for one with no words yet).
 #[derive(Serialize)]
-pub struct HistoryRow {
+pub(crate) struct HistoryRow {
     pub action: String,
     pub label: String,
     pub reason: Option<String>,
@@ -550,7 +551,7 @@ pub struct HistoryRow {
 }
 
 /// The latest changes to `of`, worded in the request's language.
-pub async fn history_rows(
+pub(crate) async fn history_rows(
     state: &AppState,
     actor: &Actor,
     of: HistoryOf,
@@ -577,7 +578,7 @@ pub async fn history_rows(
 /// once, as badges; the actions done often are buttons beside the title, the
 /// rare or harmful ones wait in the "more" menu, the harmful last.
 #[derive(Serialize)]
-pub struct RecordHeader {
+pub(crate) struct RecordHeader {
     pub title: String,
     pub icon: String,
     pub sub: Option<String>,
@@ -592,7 +593,7 @@ pub struct RecordHeader {
 /// one of its macros (`visibility`, `account`, `verified`, `managed`,
 /// `demo`).
 #[derive(Serialize)]
-pub struct Badge {
+pub(crate) struct Badge {
     pub kind: &'static str,
     pub on: bool,
 }
@@ -610,7 +611,7 @@ impl Badge {
 /// the Bootstrap colour of a button and of a menu item's icon (`success`,
 /// `warning`, `danger`, `secondary`).
 #[derive(Serialize)]
-pub struct RecordAction {
+pub(crate) struct RecordAction {
     pub kind: &'static str,
     pub label: String,
     pub icon: &'static str,
@@ -652,7 +653,7 @@ impl RecordAction {
     }
 
     /// The same action in another colour (a link that adds something: green).
-    pub fn tinted(self, tone: &'static str) -> Self {
+    pub(crate) fn tinted(self, tone: &'static str) -> Self {
         Self { tone, ..self }
     }
 
@@ -673,7 +674,7 @@ impl RecordAction {
 /// by its header: what it does in words (`effect` + `what`, else `note`),
 /// the form it sends, the hidden field it sets.
 #[derive(Serialize)]
-pub struct Confirm {
+pub(crate) struct Confirm {
     pub id: &'static str,
     pub title: String,
     pub icon: &'static str,
@@ -691,7 +692,7 @@ pub struct Confirm {
 
 impl Confirm {
     /// Hiding or switching off: the amber button, `field` set to `false`.
-    pub fn off(
+    pub(crate) fn off(
         id: &'static str,
         title: String,
         icon: &'static str,
@@ -731,7 +732,7 @@ impl Confirm {
         }
     }
 
-    pub fn saying(self, effect: &'static str, what: String) -> Self {
+    pub(crate) fn saying(self, effect: &'static str, what: String) -> Self {
         Self {
             effect,
             what,
@@ -739,11 +740,11 @@ impl Confirm {
         }
     }
 
-    pub fn noting(self, note: String) -> Self {
+    pub(crate) fn noting(self, note: String) -> Self {
         Self { note, ..self }
     }
 
-    pub fn opened(self, open: bool) -> Self {
+    pub(crate) fn opened(self, open: bool) -> Self {
         Self { open, ..self }
     }
 }
@@ -751,7 +752,7 @@ impl Confirm {
 /// What a switch-off confirmation says: the generic "hidden from farmers,
 /// can be shown again" about `what` (`confirm.hide_effect`), or its own
 /// words.
-pub enum Says {
+pub(crate) enum Says {
     Hide(String),
     Note(String),
 }
@@ -760,7 +761,7 @@ pub enum Says {
 /// a button opening the confirmation to turn it off; while off, a one-button
 /// form turning it back on (no second look needed). The page puts the
 /// button among its header's actions or in its menu.
-pub struct Toggle {
+pub(crate) struct Toggle {
     pub is_on: bool,
     /// The form both send, setting `field`.
     pub action: String,
@@ -779,7 +780,7 @@ pub struct Toggle {
 impl Toggle {
     /// Shown / hidden (`is_active`): "hide …" behind its confirmation, "show
     /// again" one button.
-    pub fn visibility(
+    pub(crate) fn visibility(
         state: &AppState,
         is_on: bool,
         action: String,
@@ -831,7 +832,7 @@ impl Toggle {
 /// One part of a record page shown alone (`?tab=`): its code and its label's
 /// locale key. The first of a page's parts is its overview, the page itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TabSpec {
+pub(crate) struct TabSpec {
     pub code: &'static str,
     pub label: &'static str,
 }
@@ -839,12 +840,12 @@ pub struct TabSpec {
 /// `?tab=` of a record page.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct TabQuery {
+pub(crate) struct TabQuery {
     pub tab: String,
 }
 
 /// The part asked for among `tabs`; an unknown one is the overview.
-pub fn chosen_tab(tabs: &[TabSpec], asked: &str) -> &'static str {
+pub(crate) fn chosen_tab(tabs: &[TabSpec], asked: &str) -> &'static str {
     tabs.iter()
         .find(|t| t.code == asked.trim())
         .or(tabs.first())
@@ -852,7 +853,7 @@ pub fn chosen_tab(tabs: &[TabSpec], asked: &str) -> &'static str {
 }
 
 /// A part's address: the overview is the page itself.
-pub fn tab_href(page: &str, tabs: &[TabSpec], code: &str) -> String {
+pub(crate) fn tab_href(page: &str, tabs: &[TabSpec], code: &str) -> String {
     if tabs.first().is_some_and(|t| t.code == code) {
         page.to_owned()
     } else {
@@ -862,7 +863,7 @@ pub fn tab_href(page: &str, tabs: &[TabSpec], code: &str) -> String {
 
 /// The tab links of a record page (`molecules/admin_tabs.html`), the
 /// current one marked, each with the count `count` gives it.
-pub fn record_tabs(
+pub(crate) fn record_tabs(
     state: &AppState,
     page: &str,
     tabs: &[TabSpec],
@@ -880,7 +881,12 @@ pub fn record_tabs(
 }
 
 /// 303 to one part of a record page, with `flash`.
-pub fn to_tab(page: &str, tabs: &[TabSpec], code: &str, flash: Flash) -> Result<Response, Error> {
+pub(crate) fn to_tab(
+    page: &str,
+    tabs: &[TabSpec],
+    code: &str,
+    flash: Flash,
+) -> Result<Response, Error> {
     let mut response = see_other(&tab_href(page, tabs, code))?;
     flash.set_on(&mut response);
     Ok(response)
@@ -890,7 +896,7 @@ pub fn to_tab(page: &str, tabs: &[TabSpec], code: &str, flash: Flash) -> Result<
 /// confirmation with nothing else to send).
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ReasonForm {
+pub(crate) struct ReasonForm {
     pub reason: String,
 }
 
@@ -899,18 +905,19 @@ pub struct ReasonForm {
 /// through in the order it came.
 /// The orders a catalogue list (types, produce, areas, alerts) offers
 /// besides its own: by name, the newest made first, the oldest.
-pub const CATALOGUE_SORTS: &[AdminSort] = &[AdminSort::Name, AdminSort::Newest, AdminSort::Oldest];
+pub(crate) const CATALOGUE_SORTS: &[AdminSort] =
+    &[AdminSort::Name, AdminSort::Newest, AdminSort::Oldest];
 
-pub const QUEUE_SORTS: &[AdminSort] = &[AdminSort::Oldest];
+pub(crate) const QUEUE_SORTS: &[AdminSort] = &[AdminSort::Oldest];
 
 /// The value of the `back` field a row action on a list sends, for a record
 /// that also has its own page: land back on the list, not on that page.
-pub const BACK_TO_LIST: &str = "list";
+pub(crate) const BACK_TO_LIST: &str = "list";
 
 /// The hidden fields of a row action on a list whose records have their own
 /// page: `back` plus the list position (`keep` in the templates).
 #[derive(Debug, Serialize)]
-pub struct ListReturn {
+pub(crate) struct ListReturn {
     pub back: &'static str,
     #[serde(flatten)]
     pub position: ListPosition,
@@ -929,7 +936,7 @@ impl ListReturn {
 /// (`?hide={id}` / `?delete={id}` / `?edit={id}`); anything not a number
 /// asks for none.
 #[derive(Debug, Default, Clone, Copy)]
-pub struct Asked {
+pub(crate) struct Asked {
     pub hide: Option<i32>,
     pub delete: Option<i32>,
     pub edit: Option<i32>,
@@ -945,7 +952,7 @@ impl Asked {
     }
 
     /// The same, with the record whose edit sheet is open.
-    pub fn editing(self, edit: &str) -> Self {
+    pub(crate) fn editing(self, edit: &str) -> Self {
         Self {
             edit: parse_opt(edit),
             ..self
@@ -955,7 +962,7 @@ impl Asked {
 
 /// The id of a list's edit sheet: the anchor `?edit={id}` lands on, so
 /// without JS the browser scrolls to it.
-pub const EDIT_SHEET: &str = "sua";
+pub(crate) const EDIT_SHEET: &str = "sua";
 
 /// A short record edited in a sheet over its list (a sector, a service
 /// type, an area preset, an alert): it has too little to show to need a
@@ -964,7 +971,7 @@ pub const EDIT_SHEET: &str = "sua";
 /// (`ListPosition::record_href`), so saving lands back on the same view
 /// and a refusal re-opens the sheet there with its messages.
 #[derive(Serialize)]
-pub struct EditSheet<R, F> {
+pub(crate) struct EditSheet<R, F> {
     pub record: R,
     pub form: F,
     pub errors: FormErrors,
@@ -974,7 +981,7 @@ pub struct EditSheet<R, F> {
 }
 
 /// A refused edit: the boxes as typed and their messages.
-pub type Typed<F> = Option<(F, FormErrors)>;
+pub(crate) type Typed<F> = Option<(F, FormErrors)>;
 
 impl<R, F> EditSheet<R, F> {
     /// The sheet with the stored values, or the typed ones after a refusal.
@@ -992,7 +999,7 @@ impl<R, F> EditSheet<R, F> {
         }
     }
 
-    pub fn with_history(self, history: Vec<HistoryRow>) -> Self {
+    pub(crate) fn with_history(self, history: Vec<HistoryRow>) -> Self {
         Self { history, ..self }
     }
 }
@@ -1001,7 +1008,7 @@ impl<R, F> EditSheet<R, F> {
 /// (`molecules/admin_tabs.html`): a link, its word, maybe a count, and
 /// whether it is the one shown.
 #[derive(Debug, Serialize)]
-pub struct AdminTab {
+pub(crate) struct AdminTab {
     pub label: String,
     pub href: String,
     pub count: Option<usize>,
@@ -1012,7 +1019,7 @@ pub struct AdminTab {
 /// `?delete=`): which kind, the record's name for the title, and where its
 /// form posts.
 #[derive(Debug, Serialize)]
-pub struct RowConfirm {
+pub(crate) struct RowConfirm {
     /// "hide" or "delete".
     pub kind: &'static str,
     pub name: String,
@@ -1024,7 +1031,7 @@ pub struct RowConfirm {
 /// never from a posted URL, so a form cannot redirect anywhere else.
 #[derive(Debug, Default, Clone, Deserialize, Serialize)]
 #[serde(default)]
-pub struct ListPosition {
+pub(crate) struct ListPosition {
     pub page: String,
     pub provider_id: String,
     /// A list narrowed to one crop (the price list).
@@ -1131,7 +1138,7 @@ impl ListPosition {
     /// The list at `route` with this position and `extra` parameters.
     pub fn href(&self, route: &str, extra: &[(&str, &str)]) -> Result<String, Error> {
         let query = self.query();
-        let mut params: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let mut params: Vec<(&str, &str)> = borrowed(&query);
         params.extend_from_slice(extra);
         Ok(with_query(&url(route, &[])?, &params))
     }
@@ -1139,9 +1146,9 @@ impl ListPosition {
     /// One record's page (`route` with its `id`), or one of its actions,
     /// carrying this position: a record opened from a list keeps the way
     /// back to that page of it through its own forms and redirects.
-    pub fn record_href(&self, route: &str, id: i32) -> Result<String, Error> {
+    pub(crate) fn record_href(&self, route: &str, id: i32) -> Result<String, Error> {
         let query = self.query();
-        let params: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let params: Vec<(&str, &str)> = borrowed(&query);
         Ok(with_query(
             &url(route, &[("id", &id.to_string())])?,
             &params,
@@ -1150,7 +1157,12 @@ impl ListPosition {
 
     /// The list at `route` (with `extra`, e.g. its tab) with record `id`'s
     /// edit sheet open (`EditSheet`).
-    pub fn edit_href(&self, route: &str, extra: &[(&str, &str)], id: i32) -> Result<String, Error> {
+    pub(crate) fn edit_href(
+        &self,
+        route: &str,
+        extra: &[(&str, &str)],
+        id: i32,
+    ) -> Result<String, Error> {
         let id = id.to_string();
         let mut params = extra.to_vec();
         params.push(("edit", &id));
@@ -1158,19 +1170,19 @@ impl ListPosition {
     }
 
     /// Page 1 of the whole list: no position worth keeping.
-    pub fn is_default(&self) -> bool {
+    pub(crate) fn is_default(&self) -> bool {
         self.query().is_empty()
     }
 
     /// 303 to one record's page, keeping this position, with `flash`.
-    pub fn to_record(&self, route: &str, id: i32, flash: Flash) -> Result<Response, Error> {
+    pub(crate) fn to_record(&self, route: &str, id: i32, flash: Flash) -> Result<Response, Error> {
         let mut response = see_other(&self.record_href(route, id)?)?;
         flash.set_on(&mut response);
         Ok(response)
     }
 
     /// 303 back to the list at `route`, with `flash`.
-    pub fn back_to(&self, route: &str, flash: Flash) -> Result<Response, Error> {
+    pub(crate) fn back_to(&self, route: &str, flash: Flash) -> Result<Response, Error> {
         let mut response = see_other(&self.href(route, &[])?)?;
         flash.set_on(&mut response);
         Ok(response)
@@ -1336,9 +1348,8 @@ impl ListPosition {
     /// The page links of the list at `path`, keeping its provider filter and
     /// search.
     pub fn pagination(&self, path: &str, current: i64, total: i64) -> Option<Pagination> {
-        let mut kept = self.query();
-        kept.retain(|(k, _)| *k != "page");
-        let params: Vec<(&str, &str)> = kept.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let kept = self.query();
+        let params = without_page(&kept);
         Pagination::new(path, &params, current, total)
     }
 
@@ -1374,7 +1385,7 @@ impl ListPosition {
     /// This position as the list shows it: the state only when it is one of
     /// `states`, the order only when it is one of `sorts`, so a link never
     /// carries what the list ignored.
-    pub fn checked(self, states: &[&'static str], sorts: &[AdminSort]) -> Self {
+    pub(crate) fn checked(self, states: &[&'static str], sorts: &[AdminSort]) -> Self {
         let state = self.state_in(states).unwrap_or_default().to_owned();
         let sort = self
             .sort()
@@ -1393,13 +1404,13 @@ impl ListPosition {
     /// commodity, type, tab, state) as hidden fields and goes back to the
     /// first page; its way out clears only the words. Its order select is
     /// added by `SearchBox::sorted`.
-    pub fn search_box(&self, route: &str) -> Result<SearchBox, Error> {
+    pub(crate) fn search_box(&self, route: &str) -> Result<SearchBox, Error> {
         self.search_box_in(route, &[])
     }
 
     /// `search_box` for a list that is also narrowed by parameters of its
     /// own (`extra`: the tab `type`), which the box and its links keep.
-    pub fn search_box_in(
+    pub(crate) fn search_box_in(
         &self,
         route: &str,
         extra: &[(&'static str, &str)],
@@ -1409,7 +1420,7 @@ impl ListPosition {
 
     /// `search_box_in` for a list at `path` (a record's page, whose address
     /// holds its id).
-    pub fn search_box_at(
+    pub(crate) fn search_box_at(
         &self,
         path: &str,
         extra: &[(&'static str, &str)],
@@ -1432,8 +1443,7 @@ impl ListPosition {
                 .collect(),
             clear_href: {
                 let query = without_search.query();
-                let mut params: Vec<(&str, &str)> =
-                    query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+                let mut params: Vec<(&str, &str)> = borrowed(&query);
                 params.extend_from_slice(extra);
                 with_query(path, &params)
             },
@@ -1462,7 +1472,7 @@ impl ListPosition {
     /// The bar above the list at `route` when it is narrowed to one provider
     /// (`molecules/admin_filter`); `name` comes from the rows, so it is
     /// `None` when there are none.
-    pub fn provider_filter(
+    pub(crate) fn provider_filter(
         &self,
         route: &str,
         name: Option<String>,
@@ -1502,7 +1512,7 @@ impl ListPosition {
     /// keeps the provider filter and goes back to the first page. `waiting`:
     /// the status still waiting for someone and how many are in it, counted
     /// on its chip.
-    pub fn state_chips(
+    pub(crate) fn state_chips(
         &self,
         route: &str,
         statuses: &[&'static str],
@@ -1514,7 +1524,7 @@ impl ListPosition {
     }
 
     /// `state_chips` for a list at `path` (a record's page).
-    pub fn state_chips_at(
+    pub(crate) fn state_chips_at(
         &self,
         path: &str,
         statuses: &[&'static str],
@@ -1536,8 +1546,7 @@ impl ListPosition {
                 label,
                 href: {
                     let query = at.query();
-                    let params: Vec<(&str, &str)> =
-                        query.iter().map(|(k, v)| (*k, v.as_str())).collect();
+                    let params: Vec<(&str, &str)> = borrowed(&query);
                     with_query(path, &params)
                 },
                 count,
@@ -1551,7 +1560,7 @@ impl ListPosition {
 
     /// The state chips of a list whose states are the shared ones
     /// (`admin_list::*_LIST_STATES`), worded by `admin_state.<code>`.
-    pub fn shared_state_chips(
+    pub(crate) fn shared_state_chips(
         &self,
         locale: &Locale,
         route: &str,
@@ -1576,7 +1585,7 @@ impl ListPosition {
 /// sends back every criterion. The toolbar keeps every other criterion of
 /// the list as hidden fields and starts again at the first page.
 #[derive(Debug, Serialize)]
-pub struct SearchBox {
+pub(crate) struct SearchBox {
     pub action: String,
     /// The words box is shown (a list with nothing to search has none).
     pub searchable: bool,
@@ -1623,7 +1632,7 @@ pub struct SearchBox {
 /// A select of the toolbar: one record of another kind (an area, a service
 /// type) as the query parameter `name`.
 #[derive(Debug, Serialize)]
-pub struct PickField {
+pub(crate) struct PickField {
     pub name: &'static str,
     pub label: String,
     pub all: String,
@@ -1631,7 +1640,7 @@ pub struct PickField {
 }
 
 #[derive(Debug, Serialize)]
-pub struct PickOption {
+pub(crate) struct PickOption {
     pub value: String,
     pub label: String,
     pub selected: bool,
@@ -1639,7 +1648,7 @@ pub struct PickOption {
 
 /// Two boxes of the toolbar for a number range: `min_name` and `max_name`.
 #[derive(Debug, Serialize)]
-pub struct RangeField {
+pub(crate) struct RangeField {
     pub min_name: &'static str,
     pub max_name: &'static str,
     pub label: String,
@@ -1651,7 +1660,7 @@ pub struct RangeField {
 
 /// A box of the toolbar for words, as the query parameter `name`.
 #[derive(Debug, Serialize)]
-pub struct TextField {
+pub(crate) struct TextField {
     pub name: &'static str,
     pub label: String,
     pub placeholder: String,
@@ -1660,7 +1669,7 @@ pub struct TextField {
 
 /// A checkbox of the toolbar: `name=value` when ticked.
 #[derive(Debug, Serialize)]
-pub struct ToggleField {
+pub(crate) struct ToggleField {
     pub name: &'static str,
     pub value: &'static str,
     pub label: String,
@@ -1670,7 +1679,7 @@ pub struct ToggleField {
 /// A criterion in force: its words, the list without it, and where the
 /// words lead (the record the list is narrowed to), if anywhere.
 #[derive(Debug, Serialize)]
-pub struct ActiveFilter {
+pub(crate) struct ActiveFilter {
     pub label: String,
     pub href: String,
     pub link: Option<String>,
@@ -1709,8 +1718,8 @@ impl SearchBox {
     /// parameters.
     fn at(&self, position: &ListPosition) -> String {
         let query = position.query();
-        let mut params: Vec<(&str, &str)> = query.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        params.extend(self.extra.iter().map(|(k, v)| (*k, v.as_str())));
+        let mut params: Vec<(&str, &str)> = borrowed(&query);
+        params.extend(borrowed(&self.extra));
         with_query(&self.action, &params)
     }
 
@@ -1734,13 +1743,13 @@ impl SearchBox {
     }
 
     /// The toolbar without the words box: a list with nothing to search.
-    pub fn without_words(mut self) -> Self {
+    pub(crate) fn without_words(mut self) -> Self {
         self.searchable = false;
         self
     }
 
     /// Adds the date range (made from / to) and its removable chips.
-    pub fn dated(mut self, locale: &Locale) -> Self {
+    pub(crate) fn dated(mut self, locale: &Locale) -> Self {
         self.dated = true;
         if let Some(d) = self.position.created_from() {
             self.from = d.to_string();
@@ -1819,7 +1828,7 @@ impl SearchBox {
     }
 
     /// Adds a box for words as the query parameter `name`.
-    pub fn texted(mut self, name: &'static str, label: String, placeholder: String) -> Self {
+    pub(crate) fn texted(mut self, name: &'static str, label: String, placeholder: String) -> Self {
         let value = self.position.param(name).unwrap_or_default();
         self.keep.retain(|f| f.name != name);
         self.cleared.push(name);
@@ -1844,7 +1853,7 @@ impl SearchBox {
     }
 
     /// Adds a number range as the query parameters `min_name` and `max_name`.
-    pub fn ranged(
+    pub(crate) fn ranged(
         mut self,
         (min_name, max_name): (&'static str, &'static str),
         label: String,
@@ -1881,7 +1890,12 @@ impl SearchBox {
     }
 
     /// Adds a checkbox: ticked, the list is narrowed by `name=value`.
-    pub fn toggled(mut self, name: &'static str, value: &'static str, label: String) -> Self {
+    pub(crate) fn toggled(
+        mut self,
+        name: &'static str,
+        value: &'static str,
+        label: String,
+    ) -> Self {
         let on = self.position.param(name).as_deref() == Some(value);
         self.keep.retain(|f| f.name != name);
         self.cleared.push(name);
@@ -1977,14 +1991,14 @@ impl SearchBox {
 
 /// A criterion the search bar sends back unchanged.
 #[derive(Debug, Serialize)]
-pub struct HiddenField {
+pub(crate) struct HiddenField {
     pub name: &'static str,
     pub value: String,
 }
 
 /// One order of the search bar's select (`value` blank: the list's own).
 #[derive(Debug, Serialize)]
-pub struct SortOption {
+pub(crate) struct SortOption {
     pub value: &'static str,
     pub label: String,
     pub selected: bool,
@@ -1993,7 +2007,7 @@ pub struct SortOption {
 /// The one provider an admin list is narrowed to: its name, its admin page,
 /// and the whole list.
 #[derive(Debug, Clone, Serialize)]
-pub struct ProviderFilter {
+pub(crate) struct ProviderFilter {
     /// Font Awesome class of what the list is narrowed to.
     pub icon: &'static str,
     pub name: Option<String>,

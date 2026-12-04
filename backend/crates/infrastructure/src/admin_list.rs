@@ -11,11 +11,11 @@ use sea_orm::{sea_query::Expr, ColumnTrait, Condition, QueryOrder};
 use crate::search::escape_like;
 
 /// Fewest digits a phone search takes: fewer are in nearly every number.
-pub const PHONE_SEARCH_MIN_DIGITS: usize = 3;
+pub(crate) const PHONE_SEARCH_MIN_DIGITS: usize = 3;
 
 /// The columns an admin list orders by when asked: when it was made, its
 /// name, its id (the tiebreaker that keeps pages from repeating rows).
-pub struct OrderColumns<C, N, I> {
+pub(crate) struct OrderColumns<C, N, I> {
     pub created: C,
     pub name: N,
     pub id: I,
@@ -23,7 +23,7 @@ pub struct OrderColumns<C, N, I> {
 
 /// `query` ordered by `sort`, else by `default` (which ends with its own id
 /// tiebreaker); every asked order ends with the id, in its direction.
-pub fn admin_order<Q, C, N, I>(
+pub(crate) fn admin_order<Q, C, N, I>(
     query: Q,
     sort: Option<AdminSort>,
     columns: OrderColumns<C, N, I>,
@@ -47,7 +47,7 @@ where
 
 /// The digits of a search typed as a phone number (spaces, dots, dashes
 /// and a leading `+84` allowed, read as `0`), when there are enough of them.
-pub fn phone_digits(search: &str) -> Option<String> {
+pub(crate) fn phone_digits(search: &str) -> Option<String> {
     let typed = search.trim();
     let typed = typed.strip_prefix("+84").map_or_else(
         || typed.to_owned(),
@@ -62,13 +62,13 @@ pub fn phone_digits(search: &str) -> Option<String> {
 }
 
 /// `column` (a phone, stored as its digits) contains `digits`.
-pub fn phone_contains(column: impl ColumnTrait, digits: &str) -> Condition {
+pub(crate) fn phone_contains(column: impl ColumnTrait, digits: &str) -> Condition {
     Condition::all().add(Expr::col(column).like(format!("%{}%", escape_like(digits))))
 }
 
 /// The rows a shown / hidden chip keeps, by their `shown` switch; any other
 /// state keeps every row.
-pub fn shown_state(column: impl ColumnTrait, state: Option<&str>) -> Condition {
+pub(crate) fn shown_state(column: impl ColumnTrait, state: Option<&str>) -> Condition {
     match state {
         Some(LIST_STATE_SHOWN) => Condition::all().add(column.eq(true)),
         Some(LIST_STATE_HIDDEN) => Condition::all().add(column.eq(false)),
@@ -77,7 +77,7 @@ pub fn shown_state(column: impl ColumnTrait, state: Option<&str>) -> Condition {
 }
 
 /// The rows an on / off chip keeps, by their `active` switch.
-pub fn switch_state(column: impl ColumnTrait, state: Option<&str>) -> Condition {
+pub(crate) fn switch_state(column: impl ColumnTrait, state: Option<&str>) -> Condition {
     match state {
         Some(LIST_STATE_ON) => Condition::all().add(column.eq(true)),
         Some(LIST_STATE_OFF) => Condition::all().add(column.eq(false)),
@@ -87,7 +87,7 @@ pub fn switch_state(column: impl ColumnTrait, state: Option<&str>) -> Condition 
 
 /// The rows made within the days the filter names (Vietnam time, both ends
 /// included), by `column` (the table's `created_on`).
-pub fn created_between(
+pub(crate) fn created_between(
     column: impl sea_orm::sea_query::IntoColumnRef,
     filter: &AdminFilter,
 ) -> Condition {
@@ -95,7 +95,7 @@ pub fn created_between(
 }
 
 /// `created_between` for a pair of days that is not an `AdminFilter`'s.
-pub fn created_within(
+pub(crate) fn created_within(
     column: impl sea_orm::sea_query::IntoColumnRef,
     from: Option<chrono::NaiveDate>,
     to: Option<chrono::NaiveDate>,
@@ -125,7 +125,7 @@ pub fn created_within(
 /// How long a waiting record (a review not shown, a new request, an open
 /// post) may sit before the admin's "waiting long" filter shows it: the
 /// `stale_N` of the filter's `gap`, N days (3 or 7).
-pub fn stale_cutoff(filter: &AdminFilter) -> Option<chrono::DateTime<chrono::Utc>> {
+pub(crate) fn stale_cutoff(filter: &AdminFilter) -> Option<chrono::DateTime<chrono::Utc>> {
     let days: i64 = match filter.gap.as_deref()? {
         "stale_3" => 3,
         "stale_7" => 7,

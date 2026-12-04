@@ -28,9 +28,11 @@ use crate::{
     app_state::AppState,
     constants::IMAGE_FIELD,
     cookies::{Flash, TakeFlash},
+    extract::parse_id,
     extract::{ApiForm, ApiMultipart, ApiPath, ApiQuery},
     locale::Locale,
     middleware::auth::Viewer,
+    pages::listing::without_page,
     pages::{
         admin::{
             history_rows, is_refusal, render_admin, url, AdminTab, Badge, Confirm, HistoryRow,
@@ -41,7 +43,7 @@ use crate::{
         dashboard::{max_upload_mb, prepare},
         forms::{reason, FormErrors},
         listing::{past_the_end, Pagination},
-        parse_id, see_other,
+        see_other,
     },
     slug::slugify,
 };
@@ -57,7 +59,7 @@ const SHEET_COVER: &str = "bo-anh-bia";
 /// ticked.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct PostForm {
+pub(crate) struct PostForm {
     pub kind: String,
     pub title: String,
     pub summary: String,
@@ -114,14 +116,14 @@ impl PostForm {
 
 /// A choice of a select: its value and its words.
 #[derive(Serialize)]
-pub struct Choice {
+pub(crate) struct Choice {
     pub value: String,
     pub label: String,
 }
 
 /// The form's selects.
 #[derive(Serialize)]
-pub struct PostChoices {
+pub(crate) struct PostChoices {
     pub kinds: Vec<Choice>,
     pub sectors: Vec<Choice>,
     pub provinces: Vec<Choice>,
@@ -165,14 +167,14 @@ fn choices(locale: &Locale, c: PostChoicesDto) -> PostChoices {
 // ── The list ─────────────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
-pub struct PostRow {
+pub(crate) struct PostRow {
     pub post: PostDto,
     pub kind_label: String,
     pub href: String,
 }
 
 #[derive(Serialize)]
-pub struct ArticlesPage {
+pub(crate) struct ArticlesPage {
     pub total: i64,
     pub search: SearchBox,
     pub states: Vec<AdminTab>,
@@ -184,7 +186,7 @@ pub struct ArticlesPage {
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     pub page: String,
     pub q: String,
     pub kind: String,
@@ -221,11 +223,7 @@ pub async fn list(
     )?;
     let path = url("admin_articles", &[])?;
     let wanted_query = asked.query();
-    let wanted: Vec<(&str, &str)> = wanted_query
-        .iter()
-        .filter(|(k, _)| *k != "page")
-        .map(|(k, v)| (*k, v.as_str()))
-        .collect();
+    let wanted: Vec<(&str, &str)> = without_page(&wanted_query);
     if let Some(redirect) = past_the_end(&path, &wanted, posts.page, posts.total_pages) {
         return redirect;
     }
@@ -299,7 +297,7 @@ pub async fn list(
 // ── The editor ───────────────────────────────────────────────────────────────
 
 #[derive(Serialize)]
-pub struct ArticleEditor {
+pub(crate) struct ArticleEditor {
     /// `None` while writing a new article.
     pub post: Option<PostDto>,
     /// An existing article's header (its states and actions); a new one has
@@ -512,7 +510,7 @@ pub async fn new(Viewer(viewer): Viewer, State(state): State<AppState>) -> Resul
 }
 
 /// GET /admin/articles/{id}
-pub async fn show(
+pub(crate) async fn show(
     Viewer(viewer): Viewer,
     flash: TakeFlash,
     State(state): State<AppState>,
@@ -620,13 +618,13 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     pub status: String,
     pub reason: String,
 }
 
 /// POST /admin/articles/{id}/status
-pub async fn change_status(
+pub(crate) async fn change_status(
     Viewer(viewer): Viewer,
     State(state): State<AppState>,
     ApiPath(raw_id): ApiPath<String>,

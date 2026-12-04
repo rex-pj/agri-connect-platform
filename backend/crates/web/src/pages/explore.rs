@@ -10,7 +10,23 @@
 //! position. Coordinates are in the query string but never in the logs: the
 //! request span records the path only.
 
-use crate::{middleware::client_ip::ClientIp, pages::visitor};
+use crate::{
+    app_state::AppState,
+    constants::{km, EXPLORE_DEFAULT_RADIUS_M, EXPLORE_RADII_M},
+    extract::ApiQuery,
+    middleware::client_ip::ClientIp,
+    middleware::phones::{capped, Phones},
+    pages::listing::borrowed,
+    pages::visitor,
+    pages::{
+        cards::{rated_providers, rated_services, tile, CategoryTile, ProviderCard, ServiceCard},
+        listing::{parse_opt, past_the_end, tab_page, with_query, Pagination},
+        listing::{Tab, TabLink},
+    },
+    routes::url,
+    shell::Shell,
+    views::render_page,
+};
 use application::features::Feature;
 use application::outputs::{LocationDto, PagedResponse, ProductDto};
 use application::{
@@ -21,26 +37,9 @@ use axum::{extract::State, response::Response, Extension};
 use domain::{constants::CATEGORY_TYPE_SERVICE, Error};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    app_state::AppState,
-    constants::{km, EXPLORE_DEFAULT_RADIUS_M, EXPLORE_RADII_M},
-    extract::ApiQuery,
-    pages::{
-        cards::{
-            capped, rated_providers, rated_services, tile, CategoryTile, Phones, ProviderCard,
-            ServiceCard,
-        },
-        listing::{parse_opt, past_the_end, tab_page, with_query, Pagination},
-        search::TabLink,
-    },
-    routes,
-    shell::Shell,
-    views::render_page,
-};
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ExploreQuery {
+pub(crate) struct ExploreQuery {
     pub lat: String,
     pub lng: String,
     pub location_id: String,
@@ -87,14 +86,14 @@ impl Position {
 }
 
 #[derive(Debug, Serialize)]
-pub struct RadiusLink {
+pub(crate) struct RadiusLink {
     pub label: String,
     pub href: String,
     pub active: bool,
 }
 
 #[derive(Serialize)]
-pub struct ExplorePage {
+pub(crate) struct ExplorePage {
     /// A position is known: results instead of the onboarding.
     pub located: bool,
     /// The preset's name, when the position is a preset.
@@ -145,14 +144,6 @@ struct Found {
     product_pages: Option<Pagination>,
 }
 
-const TAB_SERVICES: &str = "services";
-pub(super) const TAB_PROVIDERS: &str = "providers";
-pub(super) const TAB_PRODUCTS: &str = "products";
-
-fn url(name: &str, params: &[(&str, &str)]) -> Result<String, Error> {
-    routes::url(name, params).map_err(|e| Error::internal(format!("explore links: {e}")))
-}
-
 /// Device coordinates, if both parse and are on the globe. Anything else is
 /// "no position yet", not an error: the link may be hand-edited or old.
 fn device_position(q: &ExploreQuery) -> Option<Position> {
@@ -168,7 +159,7 @@ fn device_position(q: &ExploreQuery) -> Option<Position> {
     })
 }
 
-pub async fn show(
+pub(crate) async fn show(
     shell: Shell,
     phones: Phones,
     ip: Option<Extension<ClientIp>>,
@@ -198,16 +189,16 @@ pub async fn show(
     // The supplies and shops tabs only while their features are shown.
     let supplies = shell.shows(Feature::Supplies);
     let shops = shell.shows(Feature::Directory);
-    let tab = [(TAB_PROVIDERS, shops), (TAB_PRODUCTS, supplies)]
+    let tab = [(Tab::Providers, shops), (Tab::Products, supplies)]
         .into_iter()
         .filter(|(_, shown)| *shown)
         .map(|(t, _)| t)
-        .find(|t| *t == q.tab.trim())
-        .unwrap_or(TAB_SERVICES);
+        .find(|t| t.as_str() == q.tab.trim())
+        .unwrap_or(Tab::Services);
 
     let path = url("explore", &[])?;
     // The query of this page with the position kept and the given filters and tab.
-    let params_for = |radius: i64, service: Option<i32>, tab: &str| {
+    let params_for = |radius: i64, service: Option<i32>, tab: Tab| {
         let mut params: Vec<(&str, String)> =
             position.as_ref().map(Position::params).unwrap_or_default();
         if radius != EXPLORE_DEFAULT_RADIUS_M {
@@ -216,22 +207,22 @@ pub async fn show(
         if let Some(id) = service {
             params.push(("service_id", id.to_string()));
         }
-        if tab != TAB_SERVICES {
-            params.push(("tab", tab.to_owned()));
+        if tab != Tab::Services {
+            params.push(("tab", tab.as_str().to_owned()));
         }
         params
     };
-    let link_to = |radius: i64, service: Option<i32>, tab: &str| {
+    let link_to = |radius: i64, service: Option<i32>, tab: Tab| {
         let params = params_for(radius, service, tab);
-        let borrowed: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let borrowed: Vec<(&str, &str)> = borrowed(&params);
         with_query(&path, &borrowed)
     };
     let link = |radius: i64, service: Option<i32>| link_to(radius, service, tab);
     // One tab's own page links: its list paged on its own, the position,
     // filters and tab kept (`tab_page`).
-    let pages_of = |t: &str, page: i64, total_pages: i64| {
+    let pages_of = |t: Tab, page: i64, total_pages: i64| {
         let params = params_for(radius, service_id, t);
-        let borrowed: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        let borrowed: Vec<(&str, &str)> = borrowed(&params);
         Pagination::new(&path, &borrowed, page, total_pages)
     };
     let page_no = parse_opt::<i64>(&q.page).unwrap_or(1);
@@ -257,11 +248,11 @@ pub async fn show(
                 service_id,
             };
             let (services, providers, products) = tokio::try_join!(
-                explore.search_services_page(params(), tab_page(tab, TAB_SERVICES, page_no)),
+                explore.search_services_page(params(), tab_page(tab, Tab::Services, page_no)),
                 async {
                     match shops {
                         true => {
-                            let page = tab_page(tab, TAB_PROVIDERS, page_no);
+                            let page = tab_page(tab, Tab::Providers, page_no);
                             explore.search_providers_page(params(), page).await
                         }
                         false => Ok(PagedResponse::public(Vec::new(), 0, 1)),
@@ -270,7 +261,7 @@ pub async fn show(
                 async {
                     match supplies {
                         true => {
-                            let page = tab_page(tab, TAB_PRODUCTS, page_no);
+                            let page = tab_page(tab, Tab::Products, page_no);
                             explore.search_products_page(params(), page).await
                         }
                         false => Ok(PagedResponse::public(Vec::new(), 0, 1)),
@@ -278,13 +269,12 @@ pub async fn show(
                 },
             )?;
             let chosen = match tab {
-                TAB_PROVIDERS => (providers.page, providers.total_pages),
-                TAB_PRODUCTS => (products.page, products.total_pages),
+                Tab::Providers => (providers.page, providers.total_pages),
+                Tab::Products => (products.page, products.total_pages),
                 _ => (services.page, services.total_pages),
             };
             let params = params_for(radius, service_id, tab);
-            let borrowed: Vec<(&str, &str)> =
-                params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+            let borrowed: Vec<(&str, &str)> = borrowed(&params);
             if let Some(redirect) = past_the_end(&path, &borrowed, chosen.0, chosen.1) {
                 return redirect;
             }
@@ -323,7 +313,7 @@ pub async fn show(
                 sponsored: rated_services(&state, &shell, &phones, sponsored).await?,
                 services: rated_services(&state, &shell, &phones, rest).await?,
                 service_total: services.total,
-                service_pages: pages_of(TAB_SERVICES, services.page, services.total_pages),
+                service_pages: pages_of(Tab::Services, services.page, services.total_pages),
                 providers: rated_providers(
                     &state,
                     &shell,
@@ -336,25 +326,25 @@ pub async fn show(
                 )
                 .await?,
                 provider_total: providers.total,
-                provider_pages: pages_of(TAB_PROVIDERS, providers.page, providers.total_pages),
+                provider_pages: pages_of(Tab::Providers, providers.page, providers.total_pages),
                 products: capped(&state, &phones, products.items),
                 product_total: products.total,
-                product_pages: pages_of(TAB_PRODUCTS, products.page, products.total_pages),
+                product_pages: pages_of(Tab::Products, products.page, products.total_pages),
             };
             Vec::new()
         }
     };
     let tabs = [
         // The order of the bottom tabs and the search page's.
-        (TAB_SERVICES, "nav.services", found.service_total, true),
-        (TAB_PRODUCTS, "nav.products", found.product_total, supplies),
-        (TAB_PROVIDERS, "nav.shops", found.provider_total, shops),
+        (Tab::Services, found.service_total, true),
+        (Tab::Products, found.product_total, supplies),
+        (Tab::Providers, found.provider_total, shops),
     ]
     .into_iter()
-    .filter(|(_, _, _, shown)| *shown)
-    .map(|(t, label, count, _)| TabLink {
-        tab: t,
-        label: state.locale().text(label),
+    .filter(|(_, _, shown)| *shown)
+    .map(|(t, count, _)| TabLink {
+        tab: t.as_str(),
+        label: state.locale().text(t.label()),
         href: link_to(radius, service_id, t),
         count: Some(count),
         active: t == tab,
@@ -409,7 +399,7 @@ pub async fn show(
             .collect(),
         service_tiles,
         service_id,
-        tab,
+        tab: tab.as_str(),
         tabs,
         sponsored: found.sponsored,
         services: found.services,

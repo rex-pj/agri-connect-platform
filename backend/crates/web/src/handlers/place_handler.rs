@@ -17,7 +17,7 @@ use crate::{
     requests::{PlaceQuery, WardSearchQuery},
 };
 
-pub struct PlaceHandler;
+pub(crate) struct PlaceHandler;
 
 impl PlaceHandler {
     /// GET /api/places/ward?lat=&lng= — `{area, label, approximate}`; `area`

@@ -8,14 +8,14 @@ use serde::Deserialize;
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 #[derive(Deserialize)]
-pub struct LoginRequest {
+pub(crate) struct LoginRequest {
     /// The account's email.
     pub email: String,
     pub password: String,
 }
 
 #[derive(Deserialize)]
-pub struct CreateAdminRequest {
+pub(crate) struct CreateAdminRequest {
     pub email: String,
     pub password: String,
     pub full_name: Option<String>,
@@ -24,7 +24,7 @@ pub struct CreateAdminRequest {
 }
 
 #[derive(Deserialize)]
-pub struct RegisterRequest {
+pub(crate) struct RegisterRequest {
     pub email: String,
     pub password: String,
     pub full_name: Option<String>,
@@ -37,29 +37,29 @@ pub struct RegisterRequest {
 }
 
 #[derive(Deserialize)]
-pub struct ChangePasswordRequest {
+pub(crate) struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,
 }
 
 #[derive(Deserialize)]
-pub struct UpdateMeRequest {
+pub(crate) struct UpdateMeRequest {
     pub full_name: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub struct ChangeEmailRequest {
+pub(crate) struct ChangeEmailRequest {
     pub new_email: String,
     pub current_password: String,
 }
 
 #[derive(Deserialize)]
-pub struct ForgotPasswordRequest {
+pub(crate) struct ForgotPasswordRequest {
     pub email: String,
 }
 
 #[derive(Deserialize)]
-pub struct ResetPasswordRequest {
+pub(crate) struct ResetPasswordRequest {
     pub new_password: String,
 }
 
@@ -67,19 +67,19 @@ pub struct ResetPasswordRequest {
 
 /// GET /api/admin/prices: a page, maybe of one crop's prices.
 #[derive(Deserialize)]
-pub struct AdminPricesQuery {
+pub(crate) struct AdminPricesQuery {
     pub page: Option<i64>,
     pub crop_id: Option<i32>,
 }
 
 /// A paged list with no filter: `page?` (1 when absent).
 #[derive(Deserialize)]
-pub struct PageQuery {
+pub(crate) struct PageQuery {
     pub page: Option<i64>,
 }
 
 #[derive(Deserialize)]
-pub struct AssignUserRequest {
+pub(crate) struct AssignUserRequest {
     /// The account's email: an existing account of the role is linked, else
     /// one is created with `password`.
     pub email: String,
@@ -89,7 +89,7 @@ pub struct AssignUserRequest {
 
 /// An admin's correction of an account (`PUT /api/admin/users/{id}`).
 #[derive(Deserialize)]
-pub struct UpdateUserRequest {
+pub(crate) struct UpdateUserRequest {
     pub full_name: Option<String>,
     /// Another address moves the account there once the link is opened.
     pub email: Option<String>,
@@ -97,31 +97,31 @@ pub struct UpdateUserRequest {
 }
 
 #[derive(Deserialize)]
-pub struct UpdateUserRoleRequest {
+pub(crate) struct UpdateUserRoleRequest {
     pub role_code: String,
 }
 
 #[derive(Deserialize)]
-pub struct ToggleActiveRequest {
+pub(crate) struct ToggleActiveRequest {
     pub is_active: bool,
     pub reason: Option<String>,
 }
 
 /// Optional JSON body for DELETE endpoints that support an audit reason.
 #[derive(Deserialize, Default)]
-pub struct DeleteWithReasonBody {
+pub(crate) struct DeleteWithReasonBody {
     pub reason: Option<String>,
 }
 
 /// Optional JSON body for verification toggle (PATCH with no other payload).
 #[derive(Deserialize, Default)]
-pub struct SetVerificationRequest {
+pub(crate) struct SetVerificationRequest {
     pub is_verified: bool,
     pub reason: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub struct CreateCategoryRequest {
+pub(crate) struct CreateCategoryRequest {
     pub name: String,
     pub slug: String,
     pub category_type: String,
@@ -137,7 +137,7 @@ pub struct CreateCategoryRequest {
 /// `text`: the category form's name or slug as typed; `id`: the category being
 /// edited, absent on create.
 #[derive(Deserialize)]
-pub struct SlugSuggestionQuery {
+pub(crate) struct SlugSuggestionQuery {
     #[serde(default)]
     pub text: String,
     pub id: Option<i32>,
@@ -145,13 +145,13 @@ pub struct SlugSuggestionQuery {
 
 /// `q`: what an icon box holds as typed.
 #[derive(Deserialize)]
-pub struct IconSearchQuery {
+pub(crate) struct IconSearchQuery {
     #[serde(default)]
     pub q: String,
 }
 
 #[derive(Deserialize)]
-pub struct UpdateCategoryRequest {
+pub(crate) struct UpdateCategoryRequest {
     pub name: String,
     pub slug: String,
     pub icon: Option<String>,
@@ -164,14 +164,14 @@ pub struct UpdateCategoryRequest {
 }
 
 #[derive(Deserialize)]
-pub struct UpdateInquiryStatusRequest {
+pub(crate) struct UpdateInquiryStatusRequest {
     pub status: String,
     pub reason: Option<String>,
 }
 
 /// POST /api/admin/locations and PUT /api/admin/locations/{id}.
 #[derive(Deserialize)]
-pub struct LocationRequest {
+pub(crate) struct LocationRequest {
     #[serde(default)]
     pub label: String,
     /// Left out with a `ward`: the ward's point.
@@ -196,12 +196,12 @@ impl From<LocationRequest> for application::inputs::LocationInput {
 
 /// POST /api/admin/locations/bulk: a preset for each ward (`w28439`).
 #[derive(Deserialize)]
-pub struct LocationsFromWardsRequest {
+pub(crate) struct LocationsFromWardsRequest {
     pub wards: Vec<String>,
 }
 
 #[derive(Deserialize)]
-pub struct ToggleVisibleRequest {
+pub(crate) struct ToggleVisibleRequest {
     pub is_visible: bool,
     pub reason: Option<String>,
 }
@@ -209,7 +209,7 @@ pub struct ToggleVisibleRequest {
 // ── Provider dashboard ────────────────────────────────────────────────────────
 
 #[derive(Deserialize)]
-pub struct UpdateProfileRequest {
+pub(crate) struct UpdateProfileRequest {
     pub name: String,
     pub phone: String,
     pub description: Option<String>,
@@ -239,13 +239,13 @@ impl From<UpdateProfileRequest> for UpdateProfileInput {
 /// GET /api/provider/reviews is a list; PUT /api/provider/reviews/{id}/reply
 /// sets the answer (blank or absent: no answer).
 #[derive(Deserialize)]
-pub struct ReviewReplyRequest {
+pub(crate) struct ReviewReplyRequest {
     #[serde(default)]
     pub reply: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub struct CreateProductRequest {
+pub(crate) struct CreateProductRequest {
     pub category_id: i32,
     /// The commodity it is for; missing: every one.
     #[serde(default)]
@@ -257,7 +257,7 @@ pub struct CreateProductRequest {
 }
 
 #[derive(Deserialize)]
-pub struct UpdateProductRequest {
+pub(crate) struct UpdateProductRequest {
     pub category_id: i32,
     /// The commodity it is for; missing: every one.
     #[serde(default)]
@@ -270,7 +270,7 @@ pub struct UpdateProductRequest {
 
 /// POST and PUT /api/provider/services: one of the caller's own services.
 #[derive(Deserialize)]
-pub struct OwnServiceRequest {
+pub(crate) struct OwnServiceRequest {
     pub category_id: i32,
     /// Missing or blank takes the category's name.
     #[serde(default)]
@@ -280,7 +280,7 @@ pub struct OwnServiceRequest {
 }
 
 impl OwnServiceRequest {
-    pub fn into_input(self) -> ServiceInput {
+    pub(crate) fn into_input(self) -> ServiceInput {
         ServiceInput {
             category_id: self.category_id,
             name: self.name,
@@ -298,7 +298,7 @@ impl OwnServiceRequest {
 /// `JOB_STATUSES`, `admin_list::*_LIST_STATES`), ordered by `sort`
 /// (`newest`, `oldest`, `name`; absent: the list's own order).
 #[derive(Deserialize)]
-pub struct AdminListQuery {
+pub(crate) struct AdminListQuery {
     pub page: Option<i64>,
     pub provider_id: Option<i32>,
     pub name: Option<String>,
@@ -332,14 +332,14 @@ impl AdminListQuery {
 
     /// The criteria of a list whose statuses are `states`; any other
     /// status is every one.
-    pub fn filter_in(&self, states: &[&'static str]) -> AdminFilter {
+    pub(crate) fn filter_in(&self, states: &[&'static str]) -> AdminFilter {
         let state = self.status.as_deref().and_then(|s| state_in(states, s));
         self.filter(state)
     }
 }
 
 #[derive(Deserialize)]
-pub struct AdminCreateServiceRequest {
+pub(crate) struct AdminCreateServiceRequest {
     pub business_id: i32,
     pub category_id: i32,
     pub name: String,
@@ -348,7 +348,7 @@ pub struct AdminCreateServiceRequest {
 }
 
 #[derive(Deserialize)]
-pub struct AdminUpdateServiceRequest {
+pub(crate) struct AdminUpdateServiceRequest {
     pub category_id: i32,
     pub name: String,
     pub description: Option<String>,
@@ -357,14 +357,14 @@ pub struct AdminUpdateServiceRequest {
 
 /// A supply an admin lists for a provider (`business_id`).
 #[derive(Deserialize)]
-pub struct AdminCreateProductRequest {
+pub(crate) struct AdminCreateProductRequest {
     pub business_id: i32,
     #[serde(flatten)]
     pub product: AdminUpdateProductRequest,
 }
 
 #[derive(Deserialize)]
-pub struct AdminUpdateProductRequest {
+pub(crate) struct AdminUpdateProductRequest {
     pub category_id: i32,
     /// The commodity it is for; missing: every one.
     #[serde(default)]
@@ -378,7 +378,7 @@ pub struct AdminUpdateProductRequest {
 // ── Products ──────────────────────────────────────────────────────────────────
 
 #[derive(Deserialize)]
-pub struct ProductBrowseQuery {
+pub(crate) struct ProductBrowseQuery {
     pub category_id: Option<i32>,
     /// The supplies for this commodity, and those for every one.
     pub commodity_id: Option<i32>,
@@ -396,7 +396,7 @@ pub struct ProductBrowseQuery {
 /// When `lat` and `lng` are present the handler runs a geo-search;
 /// otherwise it runs a paginated browse.
 #[derive(Deserialize)]
-pub struct ProvidersQuery {
+pub(crate) struct ProvidersQuery {
     // ── geo-search fields ──────────────────────────────────────────────────
     pub lat: Option<f64>,
     pub lng: Option<f64>,
@@ -422,18 +422,18 @@ pub struct ProvidersQuery {
 /// every sector); none or blank for all.
 #[derive(Deserialize, Default)]
 #[serde(default)]
-pub struct SectorQuery {
+pub(crate) struct SectorQuery {
     pub sector: String,
 }
 
 #[derive(Deserialize)]
-pub struct CategoriesQuery {
+pub(crate) struct CategoriesQuery {
     #[serde(rename = "type")]
     pub cat_type: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub struct InquiryRequest {
+pub(crate) struct InquiryRequest {
     pub business_id: i32,
     pub topic: String,
     pub requester_name: String,
@@ -448,7 +448,7 @@ pub struct InquiryRequest {
 /// POST /api/explore/reviews: a farmer's review of a provider they reached
 /// through the platform, from the phone their contact request came from.
 #[derive(Deserialize)]
-pub struct ReviewRequest {
+pub(crate) struct ReviewRequest {
     pub business_id: i32,
     pub reviewer_name: String,
     pub reviewer_phone: String,
@@ -471,7 +471,7 @@ impl From<ReviewRequest> for ReviewInput {
 /// POST /api/explore/calls: a tap on a public call button (sent by the
 /// `callBeacon` Alpine component).
 #[derive(Deserialize)]
-pub struct CallRequest {
+pub(crate) struct CallRequest {
     pub kind: String,
     pub id: i32,
     /// `call` (the default) or `zalo`.
@@ -483,7 +483,7 @@ pub struct CallRequest {
 /// `none` (businesses with no ward), or empty for every area.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct DemandQuery {
+pub(crate) struct DemandQuery {
     pub area: String,
 }
 
@@ -496,7 +496,7 @@ impl DemandQuery {
 
 /// POST /api/admin/partners and PUT /api/admin/partners/{id}.
 #[derive(Deserialize)]
-pub struct PartnerRequest {
+pub(crate) struct PartnerRequest {
     pub name: String,
     pub kind: String,
     pub contact_name: Option<String>,
@@ -519,7 +519,7 @@ impl From<PartnerRequest> for application::inputs::PartnerInput {
 /// POST /api/admin/partners/{id}/contracts. Dates are `YYYY-MM-DD`; a date
 /// that does not parse is reported by the use case like a missing one.
 #[derive(Deserialize)]
-pub struct ContractRequest {
+pub(crate) struct ContractRequest {
     /// `p82` (a whole province) or `w28439` (one ward); ignored on an edit.
     pub area: Option<String>,
     pub starts_on: Option<String>,
@@ -548,13 +548,13 @@ impl From<ContractRequest> for application::inputs::ContractInput {
 
 /// POST /api/admin/partners/{id}/contracts/{cid}/sponsored.
 #[derive(Deserialize)]
-pub struct SponsorRequest {
+pub(crate) struct SponsorRequest {
     pub business_id: i32,
 }
 
 /// GET /api/explore/prices: one area, or every area.
 #[derive(Deserialize)]
-pub struct PriceBoardQuery {
+pub(crate) struct PriceBoardQuery {
     pub location_id: Option<i32>,
     /// A shown sector's code (`/api/explore/sectors`): its commodities only.
     pub sector: Option<String>,
@@ -562,7 +562,7 @@ pub struct PriceBoardQuery {
 
 /// POST /api/admin/sectors or /api/admin/alert-kinds, PUT of one.
 #[derive(Deserialize)]
-pub struct CodedRequest {
+pub(crate) struct CodedRequest {
     pub name: String,
     #[serde(default)]
     pub icon: Option<String>,
@@ -582,7 +582,7 @@ impl From<CodedRequest> for application::inputs::CodedInput {
 
 /// POST /api/admin/commodities, PUT /api/admin/commodities/{id}.
 #[derive(Deserialize)]
-pub struct CommodityRequest {
+pub(crate) struct CommodityRequest {
     pub name: String,
     /// A sector's code (`/api/admin/sectors`).
     pub sector: String,
@@ -609,7 +609,7 @@ impl From<CommodityRequest> for application::inputs::CommodityInput {
 
 /// POST /api/admin/crops, PUT /api/admin/crops/{id}.
 #[derive(Deserialize)]
-pub struct CropRequest {
+pub(crate) struct CropRequest {
     pub name: String,
     /// The commodity it is of.
     pub commodity_id: Option<i32>,
@@ -632,7 +632,7 @@ impl From<CropRequest> for application::inputs::CropInput {
 /// POST /api/admin/prices. The day is `YYYY-MM-DD`; one that does not parse
 /// is refused like a missing one. No `price_high`: one price (high = low).
 #[derive(Deserialize)]
-pub struct PriceRequest {
+pub(crate) struct PriceRequest {
     pub crop_id: Option<i32>,
     pub location_id: Option<i32>,
     pub observed_on: Option<String>,
@@ -659,7 +659,7 @@ impl From<PriceRequest> for application::inputs::PriceInput {
 /// POST /api/explore/jobs. Where: `lat`/`lng` (the phone's position) or a
 /// `location_id` preset.
 #[derive(Deserialize)]
-pub struct JobRequest {
+pub(crate) struct JobRequest {
     pub category_id: Option<i32>,
     pub location_id: Option<i32>,
     /// A ward (`w28439`): its centre, when no `lat`/`lng` is given.
@@ -677,7 +677,7 @@ pub struct JobRequest {
 
 impl JobRequest {
     /// The use case's input, posted by `client` (`client_key`).
-    pub fn into_input(self, client: String) -> application::inputs::JobInput {
+    pub(crate) fn into_input(self, client: String) -> application::inputs::JobInput {
         application::inputs::JobInput {
             category_id: self.category_id,
             location_id: self.location_id,
@@ -694,7 +694,7 @@ impl JobRequest {
 
 /// PATCH /api/admin/jobs/{id}/status.
 #[derive(Deserialize)]
-pub struct JobStatusRequest {
+pub(crate) struct JobStatusRequest {
     pub status: String,
     pub reason: Option<String>,
 }
@@ -702,7 +702,7 @@ pub struct JobStatusRequest {
 /// POST /api/zalo/location and /api/zalo/phone: the user's Zalo access token
 /// (`getAccessToken`) and the Mini App's one-time token.
 #[derive(Deserialize)]
-pub struct ZaloTokenRequest {
+pub(crate) struct ZaloTokenRequest {
     #[serde(default)]
     pub access_token: String,
     #[serde(default)]
@@ -715,14 +715,14 @@ fn default_price_fresh_days() -> i16 {
 
 /// GET /api/places/ward: the point a pin was dropped on.
 #[derive(Deserialize)]
-pub struct PlaceQuery {
+pub(crate) struct PlaceQuery {
     pub lat: f64,
     pub lng: f64,
 }
 
 /// GET /api/places/wards: the words typed in a ward box.
 #[derive(Deserialize)]
-pub struct WardSearchQuery {
+pub(crate) struct WardSearchQuery {
     #[serde(default)]
     pub q: String,
 }

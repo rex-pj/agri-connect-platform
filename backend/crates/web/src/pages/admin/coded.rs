@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app_state::AppState,
     cookies::Flash,
+    extract::parse_id,
     labels::SECTOR_ICON_DEFAULT,
     pages::{
         admin::{
@@ -36,12 +37,12 @@ use crate::{
             RowConfirm, SearchBox, Typed,
         },
         forms::{reason, whole_number, FormErrors},
-        moved_permanently, parse_id,
+        moved_permanently,
     },
 };
 
 /// The locale keys of a list's words.
-pub struct CodedWordKeys {
+pub(crate) struct CodedWordKeys {
     pub title: &'static str,
     /// With `{count}`.
     pub sub: &'static str,
@@ -60,10 +61,10 @@ pub struct CodedWordKeys {
 }
 
 /// The tabs of the page a list is on, the list's marked (`true`).
-pub type PageTabs = fn(&AppState, bool) -> Result<Vec<AdminTab>, Error>;
+pub(crate) type PageTabs = fn(&AppState, bool) -> Result<Vec<AdminTab>, Error>;
 
 /// One list's pages: its use case, its routes, its words.
-pub struct CodedPages {
+pub(crate) struct CodedPages {
     pub usecase: fn(&AppState) -> &CodedUseCase,
     /// The list's address (a route, and a `?tab=` when it is a tab).
     pub list_route: &'static str,
@@ -89,7 +90,7 @@ pub struct CodedPages {
 
 /// The words of a list, in the visitor's language.
 #[derive(Serialize)]
-pub struct CodedWords {
+pub(crate) struct CodedWords {
     pub title: String,
     pub sub: String,
     pub add: String,
@@ -153,7 +154,7 @@ impl CodedPages {
 /// The form as typed.
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default)]
-pub struct CodedForm {
+pub(crate) struct CodedForm {
     pub name: String,
     pub icon: String,
     pub display_order: String,
@@ -185,7 +186,7 @@ fn icon_of(entry: &CodedDto) -> String {
 }
 
 #[derive(Serialize)]
-pub struct CodedRow {
+pub(crate) struct CodedRow {
     pub entry: CodedDto,
     /// Its icon, or the one an entry without its own shows.
     pub icon: String,
@@ -196,7 +197,7 @@ pub struct CodedRow {
 }
 
 #[derive(Serialize)]
-pub struct CodedListPage {
+pub(crate) struct CodedListPage {
     pub words: CodedWords,
     pub icon: &'static str,
     pub tabs: Vec<AdminTab>,
@@ -219,7 +220,7 @@ pub struct CodedListPage {
 /// What a list render starts from: where it is, the create form as typed
 /// and its errors, the row asked about (and its edit as typed after a
 /// refusal), the flash.
-pub struct ListView {
+pub(crate) struct ListView {
     /// The words searched, shown / hidden.
     pub position: ListPosition,
     pub form: CodedForm,
@@ -253,7 +254,7 @@ impl ListView {
 /// A list's query.
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct ListQuery {
+pub(crate) struct ListQuery {
     /// The entry whose hide confirmation is open.
     pub hide: String,
     /// The entry whose edit sheet is open.
@@ -401,7 +402,7 @@ pub async fn create(
 }
 
 /// GET of an entry's former page: its edit sheet on the list.
-pub fn show(pages: &CodedPages, raw_id: &str) -> Result<Response, Error> {
+pub(crate) fn show(pages: &CodedPages, raw_id: &str) -> Result<Response, Error> {
     let id = parse_id(raw_id, pages.not_found)?;
     moved_permanently(&pages.position(ListPosition::default()).edit_href(
         pages.list_route,
@@ -448,7 +449,7 @@ pub async fn update(
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct StatusForm {
+pub(crate) struct StatusForm {
     /// "true" to show, "false" to hide.
     pub is_active: String,
     pub reason: String,
@@ -458,7 +459,7 @@ pub struct StatusForm {
 }
 
 /// POST of hide / show: back on the list.
-pub async fn change_status(
+pub(crate) async fn change_status(
     pages: &CodedPages,
     state: &AppState,
     actor: &Actor,

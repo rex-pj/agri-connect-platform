@@ -31,7 +31,7 @@ pub enum Lang {
 impl Lang {
     /// In the order the language switch lists them.
     pub const ALL: [Lang; 2] = [Lang::Vi, Lang::En];
-    pub const DEFAULT: Lang = Lang::Vi;
+    pub(crate) const DEFAULT: Lang = Lang::Vi;
 
     /// The BCP 47 tag: cookie value, `<html lang>` and the switch's field.
     pub const fn code(self) -> &'static str {
@@ -170,7 +170,7 @@ impl Locale {
 
     /// Text for `code` with `{name}` placeholders filled from `params`. Falls
     /// back to the wire code rather than an empty message, so a gap is visible.
-    pub fn error_text(&self, code: ErrorCode, params: &[(&'static str, String)]) -> String {
+    pub(crate) fn error_text(&self, code: ErrorCode, params: &[(&'static str, String)]) -> String {
         let Some(template) = self.errors.get(code.as_str()) else {
             return code.as_str().to_owned();
         };
@@ -202,7 +202,7 @@ impl Locale {
     }
 
     /// The text of `key` with `{name}` placeholders filled from `params`.
-    pub fn text_with(&self, key: &str, params: &[(&str, &dyn Display)]) -> String {
+    pub(crate) fn text_with(&self, key: &str, params: &[(&str, &dyn Display)]) -> String {
         match self.lookup(key) {
             Some(template) => fill(template, params.iter().map(|(n, v)| (*n, v.to_string()))),
             None => {

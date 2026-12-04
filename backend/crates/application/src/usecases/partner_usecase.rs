@@ -759,7 +759,7 @@ impl PartnerUseCase {
     /// province) for a category (any of the contract's when `None`), by
     /// contracts in force: what a near-me page shows first, labelled. The
     /// point's ward is looked up only when some contract is in force.
-    pub async fn sponsored_at(
+    pub(crate) async fn sponsored_at(
         &self,
         lat: f64,
         lng: f64,

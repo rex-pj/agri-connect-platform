@@ -16,7 +16,7 @@ use crate::{
     app_state::AppState,
     extract::parse_id,
     extract::{ApiPath, ApiQuery},
-    middleware::phones::{capped, Phones},
+    pages::cards::without_phones,
     pages::{
         listing::Tab,
         listing::{
@@ -94,7 +94,6 @@ fn sort_label(sort: ProductSort) -> &'static str {
 /// GET /supplies
 pub async fn list(
     shell: Shell,
-    phones: Phones,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
 ) -> Result<Response, Error> {
@@ -175,7 +174,7 @@ pub async fn list(
     if let Some(redirect) = past_the_end(&path, &with_sector, result.page, result.total_pages) {
         return redirect;
     }
-    result.items = capped(&state, &phones, std::mem::take(&mut result.items));
+    result.items = without_phones(std::mem::take(&mut result.items));
     let page = ProductsPage {
         title: state.locale().text("products.title"),
         icon: "fa-bag-shopping".to_owned(),
@@ -250,7 +249,6 @@ pub async fn list(
 /// GET /supplies/category/{id}/{slug}
 pub async fn category(
     shell: Shell,
-    phones: Phones,
     State(state): State<AppState>,
     ApiPath((raw_id, _slug)): ApiPath<(String, String)>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -287,7 +285,7 @@ pub async fn category(
     if let Some(redirect) = past_the_end(&canonical, &[], result.page, result.total_pages) {
         return redirect;
     }
-    result.items = capped(&state, &phones, std::mem::take(&mut result.items));
+    result.items = without_phones(std::mem::take(&mut result.items));
     let page = ProductsPage {
         title: category.name.clone(),
         icon: category.icon.clone().unwrap_or_else(|| "fa-tag".to_owned()),

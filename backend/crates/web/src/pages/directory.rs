@@ -7,7 +7,6 @@ use crate::{
     app_state::AppState,
     extract::ApiQuery,
     middleware::client_ip::ClientIp,
-    middleware::phones::Phones,
     pages::listing::borrowed,
     pages::visitor,
     pages::{
@@ -44,7 +43,6 @@ pub(crate) struct DirectoryPage {
 /// GET /providers
 pub async fn list(
     shell: Shell,
-    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ListQuery>,
@@ -79,7 +77,6 @@ pub async fn list(
         providers: rated_providers(
             &state,
             &shell,
-            &phones,
             result.items.into_iter().map(ProviderCard::from).collect(),
         )
         .await?,

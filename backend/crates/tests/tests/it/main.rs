@@ -17,6 +17,7 @@ mod articles;
 mod auth_pages;
 mod authz;
 mod call_clicks;
+mod card_phones;
 mod coded_lists;
 mod conventions;
 mod dashboard_pages;

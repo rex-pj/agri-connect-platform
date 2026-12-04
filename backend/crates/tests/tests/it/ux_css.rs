@@ -1033,7 +1033,8 @@ fn tc_1_the_call_button_number_fits_the_narrowest_card_at_360px() {
     let card_call = Regex::new(r"(\w+_card)\(").unwrap();
     let article = Regex::new(r#"<article class="([^"]*)""#).unwrap();
     let body = Regex::new(r#"class="(card-body\b[^"]*)""#).unwrap();
-    let button = Regex::new(r#"call_button\([^)]*class="([^"]*)""#).unwrap();
+    // A card's `card_call` shows the number once revealed.
+    let button = Regex::new(r#"(?:call_button|card_call)\([^)]*class="([^"]*)""#).unwrap();
 
     let all: Vec<(String, String)> = templates()
         .into_iter()

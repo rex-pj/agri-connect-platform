@@ -185,6 +185,22 @@ pub trait ShowsPhone {
     fn clear_phone(&mut self);
 }
 
+/// The phone a list card's "call" button reveals on a tap
+/// (`ExploreUseCase::reveal_phone`): `None` past the viewer's daily cap.
+pub struct RevealedPhone {
+    pub business_id: i32,
+    pub phone: Option<String>,
+}
+
+impl ShowsPhone for RevealedPhone {
+    fn phone_business_id(&self) -> i32 {
+        self.business_id
+    }
+    fn clear_phone(&mut self) {
+        self.phone = None;
+    }
+}
+
 impl ShowsPhone for ProductDto {
     fn phone_business_id(&self) -> i32 {
         self.business_id

@@ -1,5 +1,6 @@
-//! Who a page or the JSON API shows providers' phones to, and the daily
-//! cap applied to what it draws (`ExploreUseCase::apply_phone_cap`).
+//! Who a listing's page, a card's reveal or the near-me JSON shows
+//! providers' phones to, and the daily cap applied to them
+//! (`ExploreUseCase::apply_phone_cap`).
 
 use application::{authz::Actor, inputs::PhoneViewer, outputs::ShowsPhone};
 use axum::{extract::FromRequestParts, http::request::Parts};
@@ -53,22 +54,10 @@ impl FromRequestParts<AppState> for Phones {
     }
 }
 
-/// `items` with the phones past the viewer's daily cap left out: what every
-/// page that draws a call button (supply cards, a listing's own page) passes
-/// its records through, as `rated_services` / `rated_providers` do.
-pub(crate) fn capped<T: ShowsPhone>(
-    state: &AppState,
-    phones: &Phones,
-    mut items: Vec<T>,
-) -> Vec<T> {
-    state
-        .usecases
-        .explore
-        .apply_phone_cap(phones.viewer(), &mut items);
-    items
-}
-
-/// `capped` for one record: a listing's own page.
+/// `item` with its phone left out past the viewer's daily cap: a listing's
+/// own page (provider, service, supply). List cards carry no phone
+/// (`pages::cards::without_phones`); their numbers are revealed one at a
+/// time (`/api/explore/phone`), under the same cap.
 pub(crate) fn cap_one<T: ShowsPhone>(state: &AppState, phones: &Phones, item: &mut T) {
     state
         .usecases

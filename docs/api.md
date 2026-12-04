@@ -33,6 +33,7 @@ All routes are assembled in `backend/crates/web/src/routings/app_routing.rs`. Ev
 | GET | `/api/explore/providers/{id}/reviews` | Shown reviews: `count`, `average`, the newest `PUBLIC_REVIEWS_SHOWN` with the provider's replies |
 | POST | `/api/explore/reviews` | A review (`business_id`, name, phone, `rating` 1–5, comment; 201, hidden until approved; 30/min) |
 | POST | `/reviews` | Same review as a page form (urlencoded); 303 + flash, or the page re-shown with the sheet open |
+| GET | `/api/explore/phone` | The number a list card's call button reveals (`?kind=service\|product\|provider&id=`): `{phone, display}`, both null past the visitor's daily phone cap (the same count as a listing's own page and the near-me list); not a lead; `private, no-store`; 30/min; a hidden or unknown record as for the call log |
 | POST | `/api/explore/calls` | A tap on a public call or Zalo button (`{kind, id, channel?}`: `call` default, `zalo`; 204; 30/min); the business is looked up from the record |
 | POST | `/contact` | Same inquiry as a page form (urlencoded); 303 + one-time flash, or the page re-shown with field errors |
 | GET | `/files/{id}`, `/files/{id}/thumb` | Uploaded image (JPEG, cached forever; ids are never reused) |

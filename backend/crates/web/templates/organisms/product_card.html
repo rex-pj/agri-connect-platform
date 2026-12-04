@@ -32,7 +32,7 @@
     </div>
     <p class="text-muted small mb-0 d-flex align-items-center gap-1">{{ atoms::icon(name="fa-shop") }} <span class="text-truncate" title="{{ p.vendor_name }}">{{ p.vendor_name }}</span>{% if p.vendor_verified %}{{ badge::badge(text=t(key="status.verified"), icon="fa-circle-check", class="flex-shrink-0", compact=true) }}{% endif %}</p>
     {% if p.distance_m %}{% set away = p.distance_m | distance %}<p class="text-muted small mb-0 d-flex align-items-center gap-1">{{ atoms::icon(name="fa-location-dot") }} <span class="text-truncate" title="{{ t(key="distance.away") }} {{ away }}">{{ t(key="distance.away") }} <strong>{{ away }}</strong></span></p>{% endif %}
-    <div class="d-grid mt-1">{{ call::call_button(phone=p.vendor_phone, kind="product", id=p.id, class="btn btn-success btn-call", href=href) }}</div>
+    <div class="d-grid mt-1">{{ call::card_call(kind="product", id=p.id, href=href, class="btn btn-success btn-call") }}</div>
   </div>
 </article>
 {%- endmacro product_card %}

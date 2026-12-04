@@ -12,15 +12,21 @@ use serde::Serialize;
 
 use uuid::Uuid;
 
-use crate::{app_state::AppState, middleware::phones::Phones, pages::canonical_url, shell::Shell};
+use crate::{app_state::AppState, pages::canonical_url, shell::Shell};
+
+/// `items` with no phone: what a list's supply cards carry (a card's call
+/// button reveals its number on a tap, `/api/explore/phone`, so a list
+/// neither shows a number nor spends the visitor's daily phone cap).
+pub(crate) fn without_phones<T: ShowsPhone>(mut items: Vec<T>) -> Vec<T> {
+    items.iter_mut().for_each(ShowsPhone::clear_phone);
+    items
+}
 
 /// What `organisms/provider_card.html` shows.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub(crate) struct ProviderCard {
     pub id: i32,
     pub name: String,
-    /// `None` past the visitor's daily phone cap: the card leads to its page.
-    pub phone: Option<String>,
     /// The last two parts of the address, the commune or ward and the
     /// province ("phường Cai Lậy, Đồng Tháp"; no districts since July 2025):
     /// enough to judge the distance without a long street line on a small
@@ -35,22 +41,12 @@ pub(crate) struct ProviderCard {
     pub rating: Option<RatingDto>,
 }
 
-impl ShowsPhone for ProviderCard {
-    fn phone_business_id(&self) -> i32 {
-        self.id
-    }
-    fn clear_phone(&mut self) {
-        self.phone = None;
-    }
-}
-
 impl From<BusinessBrowseDto> for ProviderCard {
     fn from(b: BusinessBrowseDto) -> Self {
         Self {
             locality: locality(b.address.as_deref()),
             id: b.id,
             name: b.name,
-            phone: b.phone,
             is_verified: b.is_verified,
             services: b.services,
             rating: None,
@@ -66,7 +62,6 @@ impl From<BusinessSearchDto> for ProviderCard {
             distance_m: Some(b.distance_m),
             id: b.id,
             name: b.name,
-            phone: b.phone,
             is_verified: b.is_verified,
             services: b.services,
             rating: None,
@@ -91,8 +86,6 @@ pub(crate) struct ServiceCard {
     pub image_file_id: Option<Uuid>,
     pub provider_name: String,
     pub provider_verified: bool,
-    /// `None` past the visitor's daily phone cap: the card leads to its page.
-    pub phone: Option<String>,
     pub locality: Option<String>,
     /// Only on the near-me results.
     pub distance_m: Option<f64>,
@@ -117,7 +110,6 @@ impl ServiceCard {
             image_file_id: s.image_file_id,
             provider_name: s.business_name,
             provider_verified: s.business_verified,
-            phone: s.business_phone,
             business_id: s.business_id,
             rating: None,
         })
@@ -132,13 +124,8 @@ impl ServiceCard {
 pub(crate) async fn rated_services(
     state: &AppState,
     shell: &Shell,
-    phones: &Phones,
-    mut services: Vec<PublicServiceDto>,
+    services: Vec<PublicServiceDto>,
 ) -> Result<Vec<ServiceCard>, Error> {
-    state
-        .usecases
-        .explore
-        .apply_phone_cap(phones.viewer(), &mut services);
     let mut cards = ServiceCard::all(services)?;
     if !shell.shows(Feature::Reviews) {
         return Ok(cards);
@@ -155,13 +142,8 @@ pub(crate) async fn rated_services(
 pub(crate) async fn rated_providers(
     state: &AppState,
     shell: &Shell,
-    phones: &Phones,
     mut cards: Vec<ProviderCard>,
 ) -> Result<Vec<ProviderCard>, Error> {
-    state
-        .usecases
-        .explore
-        .apply_phone_cap(phones.viewer(), &mut cards);
     if !shell.shows(Feature::Reviews) {
         return Ok(cards);
     }

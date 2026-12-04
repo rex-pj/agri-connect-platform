@@ -608,6 +608,8 @@ km_ride  = "{km} km (~{minutes} min by motorbike)"
 [text.card]
 new_provider = "New here, no services listed yet"
 details      = "View details"
+call         = "Call"
+reveal_hint  = "Tap to see the number, tap again to call"
 
 [text.list]
 for_query    = "for “{q}”"
@@ -1027,8 +1029,7 @@ cleared_name  = "A farmer"
 cleared_note  = "The name, phone and message were removed after the keeping period."
 
 [text.phone_cap]
-contact = "Contact"
-note    = "You have seen many providers' numbers today. Send a contact request and the provider will call you back."
+note = "You have seen many providers' numbers today. Send a contact request and the provider will call you back."
 
 [text.product]
 meta_lead    = "{name} from {vendor} in {area}."

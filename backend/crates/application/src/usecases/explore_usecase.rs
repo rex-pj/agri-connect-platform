@@ -42,7 +42,7 @@ use crate::{
     outputs::{
         BrowseResponse, BusinessBrowseDto, BusinessDetailDto, BusinessSearchDto, CategoryDto,
         ExploreData, InquiryCreatedDto, LocationDto, PagedResponse, ProductDto, PublicServiceDto,
-        ServiceBrowseResponse, ServiceDto, ShowsPhone,
+        RevealedPhone, ServiceBrowseResponse, ServiceDto, ShowsPhone,
     },
     pagination::{paginate_public, public_total_pages, total_or_count},
     ports::EventBus,
@@ -53,6 +53,15 @@ use crate::{
 
 /// The one key of the count of visitors capped in a window (the log line).
 const PHONE_CAP_LOG_KEY: &str = "capped";
+
+/// A public call button's record and the business it rings
+/// (`ExploreUseCase::call_target`).
+struct CallTarget {
+    business_id: i32,
+    service_id: Option<i32>,
+    product_id: Option<i32>,
+    phone: String,
+}
 
 // ── Use case ──────────────────────────────────────────────────────────────────
 
@@ -280,6 +289,73 @@ impl ExploreUseCase {
             .ok_or_else(|| Error::new(ErrorCode::ServiceNotFound))
     }
 
+    /// The service, product or provider (`kind`, `id`) a public call button
+    /// is on, as farmers can see it, with the business it rings: what a tap
+    /// is counted against and what a card's reveal answers.
+    async fn call_target(&self, kind: &str, id: i32) -> Result<CallTarget> {
+        Ok(match kind {
+            CALL_KIND_SERVICE => {
+                let service = self
+                    .service_repo
+                    .find_public(id)
+                    .await?
+                    .ok_or_else(|| Error::new(ErrorCode::ServiceNotFound))?;
+                CallTarget {
+                    business_id: service.business_id,
+                    service_id: Some(service.id),
+                    product_id: None,
+                    phone: service.business_phone,
+                }
+            }
+            CALL_KIND_PRODUCT => {
+                let product = self
+                    .product_repo
+                    .find_by_id(id)
+                    .await?
+                    .ok_or_else(|| Error::new(ErrorCode::ProductNotFound))?;
+                CallTarget {
+                    business_id: product.business_id,
+                    service_id: None,
+                    product_id: Some(product.id),
+                    phone: product.vendor_phone,
+                }
+            }
+            CALL_KIND_PROVIDER => {
+                let provider = self
+                    .business_repo
+                    .find_detail(id)
+                    .await?
+                    .ok_or_else(|| Error::new(ErrorCode::ProviderNotFound))?;
+                CallTarget {
+                    business_id: provider.id,
+                    service_id: None,
+                    product_id: None,
+                    phone: provider.phone,
+                }
+            }
+            _ => return Err(Error::new(ErrorCode::InvalidCallTarget)),
+        })
+    }
+
+    /// The phone a list card's "call" button reveals on a tap (cards carry
+    /// none): that of the business `kind` / `id` rings, within the viewer's
+    /// daily cap (`apply_phone_cap`, the same count as the pages'). A reveal
+    /// is not a lead: only the call that follows is (`record_call`).
+    pub async fn reveal_phone(
+        &self,
+        viewer: &PhoneViewer,
+        kind: &str,
+        id: i32,
+    ) -> Result<RevealedPhone> {
+        let target = self.call_target(kind, id).await?;
+        let mut revealed = RevealedPhone {
+            business_id: target.business_id,
+            phone: Some(target.phone),
+        };
+        self.apply_phone_cap(viewer, std::slice::from_mut(&mut revealed));
+        Ok(revealed)
+    }
+
     /// Records a tap on a public call button. The business is looked up from
     /// the service, product or provider the button was on, so a request can
     /// only count a call for something farmers can actually see.
@@ -290,33 +366,12 @@ impl ExploreUseCase {
         if !CALL_CHANNELS.contains(&channel.as_str()) {
             return Err(Error::new(ErrorCode::InvalidCallTarget));
         }
-        let (business_id, service_id, product_id) = match input.kind.as_str() {
-            CALL_KIND_SERVICE => {
-                let service = self
-                    .service_repo
-                    .find_public(input.id)
-                    .await?
-                    .ok_or_else(|| Error::new(ErrorCode::ServiceNotFound))?;
-                (service.business_id, Some(service.id), None)
-            }
-            CALL_KIND_PRODUCT => {
-                let product = self
-                    .product_repo
-                    .find_by_id(input.id)
-                    .await?
-                    .ok_or_else(|| Error::new(ErrorCode::ProductNotFound))?;
-                (product.business_id, None, Some(product.id))
-            }
-            CALL_KIND_PROVIDER => {
-                let provider = self
-                    .business_repo
-                    .find_detail(input.id)
-                    .await?
-                    .ok_or_else(|| Error::new(ErrorCode::ProviderNotFound))?;
-                (provider.id, None, None)
-            }
-            _ => return Err(Error::new(ErrorCode::InvalidCallTarget)),
-        };
+        let CallTarget {
+            business_id,
+            service_id,
+            product_id,
+            ..
+        } = self.call_target(&input.kind, input.id).await?;
         // An admin, provider or partner trying a button is not demand.
         let Visitor::Anonymous { key } = &input.visitor else {
             return Ok(());

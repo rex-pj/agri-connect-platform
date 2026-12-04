@@ -168,7 +168,10 @@ async fn the_listing_shows_services_with_their_provider_and_filters_them() {
         "no service, not in this list"
     );
     assert!(all.contains("Cơ khí Bảy Tốt"), "the provider on the card");
-    assert!(all.contains(r#"href="tel:0901000001""#), "call button");
+    assert!(
+        all.contains(r#"x-data="phoneReveal""#) && !all.contains("tel:0901000001"),
+        "a call button that reveals the number on a tap"
+    );
     assert!(all.contains("300.000 ₫"), "a bare amount reads as đồng");
     assert!(all.contains("Từ 500.000đ/công"), "a worded price as typed");
     assert!(all.contains(&format!(r#"href="/services/{}/sua-may-cay""#, seed.repair)));

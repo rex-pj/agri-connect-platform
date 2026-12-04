@@ -26,8 +26,10 @@ use crate::{
         phones::Phones,
     },
     requests::{
-        CallRequest, CategoriesQuery, InquiryRequest, ProvidersQuery, ReviewRequest, SectorQuery,
+        CallRequest, CategoriesQuery, InquiryRequest, ProvidersQuery, RevealQuery, ReviewRequest,
+        SectorQuery,
     },
+    views::format_phone,
 };
 
 /// `/api/explore/providers` answers in two shapes depending on whether a
@@ -37,6 +39,13 @@ use crate::{
 enum ProvidersResponse {
     Nearby(Vec<BusinessSearchDto>),
     Browse(BrowseResponse),
+}
+
+/// `/api/explore/phone`: the number, and as pages write it.
+#[derive(Serialize)]
+struct RevealedPhoneResponse {
+    phone: Option<String>,
+    display: Option<String>,
 }
 
 /// `/api/explore/services`: the same two shapes as the providers endpoint.
@@ -286,6 +295,30 @@ impl ExploreHandler {
             })
             .await?;
         Ok(StatusCode::NO_CONTENT)
+    }
+
+    /// GET /api/explore/phone?kind=&id= — the number a list card's call
+    /// button reveals (cards carry none): `{ phone, display }`, both null
+    /// past the visitor's daily phone cap. Not a lead: the call that follows
+    /// is. Rate-limited like the call log; never kept by a shared cache.
+    pub async fn reveal_phone(
+        phones: Phones,
+        State(state): State<AppState>,
+        ApiQuery(q): ApiQuery<RevealQuery>,
+    ) -> Result<impl IntoResponse, Error> {
+        let revealed = state
+            .usecases
+            .explore
+            .reveal_phone(phones.viewer(), &q.kind, q.id)
+            .await?;
+        let display = revealed.phone.as_deref().map(format_phone);
+        Ok((
+            [(header::CACHE_CONTROL, "private, no-store")],
+            Json(RevealedPhoneResponse {
+                phone: revealed.phone,
+                display,
+            }),
+        ))
     }
 
     /// POST /api/explore/contact

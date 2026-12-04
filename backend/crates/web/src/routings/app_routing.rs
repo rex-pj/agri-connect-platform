@@ -245,6 +245,8 @@ impl AppRouting {
             .route("/sector", post(pages::sector::switch))
             // Call-button taps: the click-to-call count, same budget.
             .route("/api/explore/calls", post(ExploreHandler::record_call))
+            // A list card's number, revealed on a tap: same budget as its call.
+            .route("/api/explore/phone", get(ExploreHandler::reveal_phone))
             // Logging out is a write; under the same budget as the contact form.
             .route("/logout", post(session::logout))
             .route("/admin/logout", post(session::admin_logout))

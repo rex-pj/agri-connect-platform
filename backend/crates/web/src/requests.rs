@@ -479,6 +479,15 @@ pub(crate) struct CallRequest {
     pub channel: Option<String>,
 }
 
+/// GET /api/explore/phone: the number a list card's call button reveals
+/// (sent by the `phoneReveal` Alpine component), by the same target as a
+/// call: `kind` (`service`, `product`, `provider`) and that record's id.
+#[derive(Deserialize)]
+pub(crate) struct RevealQuery {
+    pub kind: String,
+    pub id: i32,
+}
+
 /// `?area=` of the demand report: a province (`p82`), a ward (`w28439`),
 /// `none` (businesses with no ward), or empty for every area.
 #[derive(Debug, Default, Deserialize)]

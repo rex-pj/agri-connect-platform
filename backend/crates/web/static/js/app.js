@@ -1448,21 +1448,74 @@ document.addEventListener("alpine:init", () => {
     },
   }));
 
-  // A tap on a public call button: counted with a beacon, which the browser
-  // sends even as the phone app opens. The tel: link works the same without
-  // JS, only uncounted. Attributes: data-call-url, data-call-kind, data-call-id,
-  // and data-call-channel on a Zalo button ("zalo"; none is a call).
+  // Counts a call from a call button's attributes: data-call-url,
+  // data-call-kind, data-call-id, and data-call-channel on a Zalo button
+  // ("zalo"; none is a call). A beacon, which the browser sends even as the
+  // phone app opens.
+  function logCall(button) {
+    const { callUrl, callKind, callId, callChannel } = button.dataset;
+    const target = { kind: callKind, id: Number(callId), channel: callChannel };
+    const body = new Blob([JSON.stringify(target)], {
+      type: "application/json",
+    });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon(callUrl, body);
+    } else {
+      fetch(callUrl, { method: "POST", body, keepalive: true }).catch(() => {});
+    }
+  }
+
+  // A tap on a listing page's call button (tel:) or Zalo button. The link
+  // works the same without JS, only uncounted.
   Alpine.data("callBeacon", () => ({
     count() {
-      const { callUrl, callKind, callId, callChannel } = this.$el.dataset;
-      const target = { kind: callKind, id: Number(callId), channel: callChannel };
-      const body = new Blob([JSON.stringify(target)], {
-        type: "application/json",
-      });
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon(callUrl, body);
-      } else {
-        fetch(callUrl, { method: "POST", body, keepalive: true }).catch(() => {});
+      logCall(this.$el);
+    },
+  }));
+
+  // A list card's "Gọi": cards carry no number. The first tap asks the
+  // server for it (data-reveal-url, within the visitor's daily cap; not a
+  // lead) and turns the button into the tel: link labelled with it; the
+  // second tap calls and is counted. Past the cap the tap goes to the
+  // listing's contact form (data-contact-url), and when the request fails
+  // to the listing's page, as the link does without JS.
+  Alpine.data("phoneReveal", () => ({
+    phone: "",
+    busy: false,
+
+    async tap(event) {
+      if (this.phone) {
+        logCall(this.$el);
+        return;
+      }
+      // Opening the card in a new tab follows the link, as without JS.
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      if (this.busy) return;
+      this.busy = true;
+      const button = this.$el;
+      const page = button.getAttribute("href");
+      const { revealUrl, contactUrl, callKind, callId } = button.dataset;
+      const params = new URLSearchParams({ kind: callKind, id: callId });
+      try {
+        const response = await fetch(`${revealUrl}?${params}`, {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        const { phone, display } = await response.json();
+        if (!phone) {
+          window.location.assign(contactUrl);
+          return;
+        }
+        this.phone = phone;
+        button.setAttribute("href", `tel:${phone}`);
+        button.setAttribute("title", display);
+        button.querySelector(".btn-call__num").textContent = display;
+      } catch {
+        window.location.assign(page);
+      } finally {
+        this.busy = false;
       }
     },
   }));

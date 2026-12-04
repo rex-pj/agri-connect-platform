@@ -619,6 +619,8 @@ km_ride  = "{km} km (~{minutes} phút xe máy)"
 [text.card]
 new_provider = "Mới tham gia, chưa đăng dịch vụ"
 details      = "Xem chi tiết"
+call         = "Gọi"
+reveal_hint  = "Bấm để xem số, bấm lần nữa để gọi"
 
 [text.list]
 for_query    = "cho “{q}”"
@@ -1038,8 +1040,7 @@ cleared_name  = "Bà con"
 cleared_note  = "Tên, số điện thoại và lời nhắn đã được xoá sau thời hạn lưu."
 
 [text.phone_cap]
-contact = "Liên hệ"
-note    = "Hôm nay bạn đã xem số của nhiều nhà cung cấp. Gửi yêu cầu liên hệ, nhà cung cấp sẽ gọi lại bạn."
+note = "Hôm nay bạn đã xem số của nhiều nhà cung cấp. Gửi yêu cầu liên hệ, nhà cung cấp sẽ gọi lại bạn."
 
 [text.product]
 meta_lead    = "{name} của {vendor} ở {area}."

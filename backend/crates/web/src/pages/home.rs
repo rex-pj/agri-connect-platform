@@ -28,10 +28,11 @@ use crate::{
         HOME_TILES_PHONE, HOME_TILES_WIDE,
     },
     labels::{alert_reach, SECTOR_ICON_DEFAULT},
-    middleware::phones::{capped, Phones},
     pages::{
         articles::{cards, ArticleCard},
-        cards::{fold_of, folded_count, rated_services, tile, CategoryTile, ServiceCard},
+        cards::{
+            fold_of, folded_count, rated_services, tile, without_phones, CategoryTile, ServiceCard,
+        },
         prices::{remembered_area, PriceLine},
     },
     routes::url,
@@ -134,7 +135,6 @@ fn category_row(
 
 pub(crate) async fn show(
     shell: Shell,
-    phones: Phones,
     headers: HeaderMap,
     State(state): State<AppState>,
 ) -> Result<Response, Error> {
@@ -249,10 +249,8 @@ pub(crate) async fn show(
         prices_on_phone: HOME_PRICES_ON_PHONE,
         services_on_phone: HOME_SERVICES_ON_PHONE,
         articles,
-        services: rated_services(&state, &shell, &phones, featured.featured_services).await?,
-        products: capped(
-            &state,
-            &phones,
+        services: rated_services(&state, &shell, featured.featured_services).await?,
+        products: without_phones(
             featured
                 .featured_products
                 .into_iter()

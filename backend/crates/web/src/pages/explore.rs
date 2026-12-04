@@ -15,11 +15,13 @@ use crate::{
     constants::{km, EXPLORE_DEFAULT_RADIUS_M, EXPLORE_RADII_M},
     extract::ApiQuery,
     middleware::client_ip::ClientIp,
-    middleware::phones::{capped, Phones},
     pages::listing::borrowed,
     pages::visitor,
     pages::{
-        cards::{rated_providers, rated_services, tile, CategoryTile, ProviderCard, ServiceCard},
+        cards::{
+            rated_providers, rated_services, tile, without_phones, CategoryTile, ProviderCard,
+            ServiceCard,
+        },
         listing::{parse_opt, past_the_end, tab_page, with_query, Pagination},
         listing::{Tab, TabLink},
     },
@@ -161,7 +163,6 @@ fn device_position(q: &ExploreQuery) -> Option<Position> {
 
 pub(crate) async fn show(
     shell: Shell,
-    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiQuery(q): ApiQuery<ExploreQuery>,
@@ -234,7 +235,6 @@ pub(crate) async fn show(
             rated_services(
                 &state,
                 &shell,
-                &phones,
                 explore.get_explore_data(None).await?.featured_services,
             )
             .await?
@@ -310,14 +310,13 @@ pub(crate) async fn show(
                 (Vec::new(), services.items)
             };
             found = Found {
-                sponsored: rated_services(&state, &shell, &phones, sponsored).await?,
-                services: rated_services(&state, &shell, &phones, rest).await?,
+                sponsored: rated_services(&state, &shell, sponsored).await?,
+                services: rated_services(&state, &shell, rest).await?,
                 service_total: services.total,
                 service_pages: pages_of(Tab::Services, services.page, services.total_pages),
                 providers: rated_providers(
                     &state,
                     &shell,
-                    &phones,
                     providers
                         .items
                         .into_iter()
@@ -327,7 +326,7 @@ pub(crate) async fn show(
                 .await?,
                 provider_total: providers.total,
                 provider_pages: pages_of(Tab::Providers, providers.page, providers.total_pages),
-                products: capped(&state, &phones, products.items),
+                products: without_phones(products.items),
                 product_total: products.total,
                 product_pages: pages_of(Tab::Products, products.page, products.total_pages),
             };

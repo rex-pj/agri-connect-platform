@@ -92,6 +92,7 @@ pub(crate) const ROUTES: &[(&str, &str)] = &[
     ("service", "/services/{id}/{slug}"),
     ("providers", "/providers"),
     ("call_log", "/api/explore/calls"),
+    ("phone_reveal", "/api/explore/phone"),
     ("provider", "/providers/{id}/{slug}"),
     ("contact", "/contact"),
     ("review_submit", "/reviews"),

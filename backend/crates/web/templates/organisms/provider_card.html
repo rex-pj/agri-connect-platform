@@ -1,4 +1,4 @@
-{#- A provider in a list: name, verified badge, area, services, phone, and
+{#- A provider in a list: name, verified badge, area, services, and
     call / detail buttons. `p` is a ProviderCard view (web::pages::cards). -#}
 {% import "atoms/icon.html" as atoms %}
 {% import "molecules/call_button.html" as call %}
@@ -27,8 +27,8 @@
     <p class="text-muted small mb-0">{{ atoms::icon(name="fa-seedling", class="me-1") }}{{ t(key="card.new_provider") }}</p>
     {% endif %}
     <div class="mt-auto pt-3 border-top d-grid gap-2">
-      {{ call::call_button(phone=p.phone, kind="provider", id=p.id, class="btn btn-success btn-call", href=href) }}
-      {% if p.phone %}<a class="btn btn-outline-success" href="{{ href }}">{{ t(key="card.details") }} {{ atoms::icon(name="fa-chevron-right") }}</a>{% endif %}
+      {{ call::card_call(kind="provider", id=p.id, href=href, class="btn btn-success btn-call") }}
+      <a class="btn btn-outline-success" href="{{ href }}">{{ t(key="card.details") }} {{ atoms::icon(name="fa-chevron-right") }}</a>
     </div>
   </div>
 </article>

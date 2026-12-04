@@ -27,17 +27,15 @@ use sea_orm::{ConnectionTrait, Statement};
 use tower::ServiceExt;
 
 /// The distinct businesses whose phones one visitor is served a day.
-const CAP: usize = application::constants::PHONES_PER_VISITOR_PER_DAY as usize;
+pub(crate) const CAP: usize = application::constants::PHONES_PER_VISITOR_PER_DAY as usize;
 
-/// The visitor of these tests, another one, and one that only looks at
-/// which businesses a page lists.
-const VISITOR: [u8; 4] = [10, 0, 0, 1];
-const OTHER_VISITOR: [u8; 4] = [10, 0, 0, 2];
-const OBSERVER: [u8; 4] = [10, 0, 0, 9];
+/// The visitor of these tests and another one.
+pub(crate) const VISITOR: [u8; 4] = [10, 0, 0, 1];
+pub(crate) const OTHER_VISITOR: [u8; 4] = [10, 0, 0, 2];
 
 /// Cai Lậy: the bulk businesses stand east of it, the first nearest.
-const CAI_LAY_LAT: f64 = 10.4150;
-const CAI_LAY_LNG: f64 = 106.0850;
+pub(crate) const CAI_LAY_LAT: f64 = 10.4150;
+pub(crate) const CAI_LAY_LNG: f64 = 106.0850;
 /// The longitude between two bulk businesses (about 22 m).
 const STEP_LNG: f64 = 0.0002;
 
@@ -45,23 +43,20 @@ const STEP_LNG: f64 = 0.0002;
 const NOTE_VI: &str = "Hôm nay bạn đã xem số của nhiều nhà cung cấp";
 /// As Tera writes it: the apostrophe is escaped in the HTML.
 const NOTE_EN: &str = "You have seen many providers&#x27; numbers today";
-/// The card's button past the cap (spec, Interface).
-const CONTACT_VI: &str = "Liên hệ";
-const CONTACT_EN: &str = "Contact";
 
 /// One of the bulk businesses: `n` from 1, its service and supply.
 #[derive(Clone, Debug)]
-struct Biz {
+pub(crate) struct Biz {
     n: usize,
-    id: i32,
-    name: String,
-    phone: String,
-    service: i32,
-    supply: i32,
+    pub(crate) id: i32,
+    pub(crate) name: String,
+    pub(crate) phone: String,
+    pub(crate) service: i32,
+    pub(crate) supply: i32,
 }
 
 impl Biz {
-    fn page(&self) -> String {
+    pub(crate) fn page(&self) -> String {
         format!("/providers/{}", self.id)
     }
     /// The near-me query at its own position.
@@ -73,7 +68,7 @@ impl Biz {
     }
 }
 
-fn at(ip: [u8; 4]) -> SocketAddr {
+pub(crate) fn at(ip: [u8; 4]) -> SocketAddr {
     SocketAddr::from((ip, 40000))
 }
 
@@ -81,18 +76,27 @@ fn at_v6(ip: &str) -> SocketAddr {
     SocketAddr::from((ip.parse::<Ipv6Addr>().unwrap(), 40000))
 }
 
-fn cai_lay() -> String {
+pub(crate) fn cai_lay() -> String {
     format!("lat={CAI_LAY_LAT:.4}&lng={CAI_LAY_LNG:.4}")
 }
 
 /// Sends one request as if from `peer` (IPv4 or IPv6).
-async fn send_as(router: &Router, mut req: Request<Body>, peer: SocketAddr) -> Response<Body> {
+pub(crate) async fn send_as(
+    router: &Router,
+    mut req: Request<Body>,
+    peer: SocketAddr,
+) -> Response<Body> {
     req.extensions_mut().insert(ConnectInfo(peer));
     router.clone().oneshot(req).await.unwrap()
 }
 
 /// A page's HTML as `peer` sees it, following the canonical-URL redirects.
-async fn open(router: &Router, path: &str, peer: SocketAddr, cookie: Option<&str>) -> String {
+pub(crate) async fn open(
+    router: &Router,
+    path: &str,
+    peer: SocketAddr,
+    cookie: Option<&str>,
+) -> String {
     let mut path = path.to_owned();
     for _ in 0..3 {
         let res = send_as(router, get_page(&path, cookie), peer).await;
@@ -108,7 +112,7 @@ async fn open(router: &Router, path: &str, peer: SocketAddr, cookie: Option<&str
 }
 
 /// A JSON answer's status and text as `peer` gets it.
-async fn json_text(
+pub(crate) async fn json_text(
     router: &Router,
     path: &str,
     peer: SocketAddr,
@@ -145,21 +149,21 @@ async fn near_me(
 }
 
 /// The number as the pages group it ("0977 000 001").
-fn grouped(phone: &str) -> String {
+pub(crate) fn grouped(phone: &str) -> String {
     format!("{} {} {}", &phone[..4], &phone[4..7], &phone[7..])
 }
 
 /// Whether `text` holds `phone` in any form: a `tel:` or Zalo link, the raw
 /// digits or the grouped label.
-fn shows_phone(text: &str, phone: &str) -> bool {
+pub(crate) fn shows_phone(text: &str, phone: &str) -> bool {
     text.contains(phone) || text.contains(&grouped(phone))
 }
 
-async fn exec(e: &Env, sql: &str) {
+pub(crate) async fn exec(e: &Env, sql: &str) {
     e.t.db.execute_unprepared(sql).await.unwrap();
 }
 
-async fn scalar(e: &Env, sql: &str) -> String {
+pub(crate) async fn scalar(e: &Env, sql: &str) -> String {
     e.t.db
         .query_one(Statement::from_string(
             e.t.db.get_database_backend(),
@@ -175,7 +179,7 @@ async fn scalar(e: &Env, sql: &str) -> String {
 /// `count` verified businesses "Nha cung cap 0001"… (phone 0977000001…),
 /// each with one shown service "Dich vu 0001"… and one supply "Vat tu
 /// 0001"…, standing a step apart east of Cai Lậy, the first nearest.
-async fn businesses(e: &Env, count: usize) -> Vec<Biz> {
+pub(crate) async fn businesses(e: &Env, count: usize) -> Vec<Biz> {
     let service_type = categories_of(e, "service").await[0].0;
     let supply_type = categories_of(e, "product").await[0].0;
     exec(
@@ -238,7 +242,7 @@ async fn businesses(e: &Env, count: usize) -> Vec<Biz> {
 }
 
 /// Opens each business's provider page as `peer`, each showing its phone.
-async fn serve(e: &Env, bizs: &[Biz], peer: SocketAddr, cookie: Option<&str>) {
+pub(crate) async fn serve(e: &Env, bizs: &[Biz], peer: SocketAddr, cookie: Option<&str>) {
     for b in bizs {
         let html = open(&e.router, &b.page(), peer, cookie).await;
         assert!(
@@ -249,17 +253,8 @@ async fn serve(e: &Env, bizs: &[Biz], peer: SocketAddr, cookie: Option<&str>) {
     }
 }
 
-/// The bulk businesses `path` lists (by name), as a fresh visitor sees it.
-async fn listed(e: &Env, bizs: &[Biz], path: &str) -> Vec<Biz> {
-    let html = open(&e.router, path, at(OBSERVER), None).await;
-    bizs.iter()
-        .filter(|b| html.contains(&b.name))
-        .cloned()
-        .collect()
-}
-
 /// The business id of a provider registered as `name`.
-async fn own_business(e: &Env, name: &str) -> i32 {
+pub(crate) async fn own_business(e: &Env, name: &str) -> i32 {
     scalar(
         e,
         &format!("SELECT id::text AS v FROM businesses WHERE name = 'Vườn {name}'"),
@@ -407,26 +402,17 @@ async fn tc_6_the_near_me_service_list_keeps_the_phone() {
 
 #[tokio::test]
 #[ignore = "needs TEST_DATABASE_URL"]
-async fn tc_7_every_call_button_page_is_unchanged_under_the_cap() {
+async fn tc_7_every_listing_page_keeps_its_call_button_under_the_cap() {
+    // List cards carry no number (`card_phones`): only a listing's own page.
     let e = env_with_origin().await;
     load_admin_units(&e).await;
     let b = businesses(&e, 1).await.remove(0);
-    let (category, slug) = categories_of(&e, "service").await.remove(0);
-    let lists = [
-        "/".to_owned(),
-        "/services".to_owned(),
-        format!("/services/category/{category}/{slug}"),
-        "/providers".to_owned(),
-        "/supplies".to_owned(),
-        "/search?q=Dich+vu".to_owned(),
-        format!("/explore?{}", cai_lay()),
-    ];
     let details = [
         b.page(),
         format!("/services/{}", b.service),
         format!("/supplies/{}", b.supply),
     ];
-    for path in lists.iter().chain(details.iter()) {
+    for path in &details {
         let html = open(&e.router, path, at(VISITOR), None).await;
         assert!(
             html.contains(&format!(r#"href="tel:{}""#, b.phone)),
@@ -557,37 +543,6 @@ async fn tc_11_pages_and_the_near_me_list_share_one_count() {
             assert!(item["business_phone"].is_null(), "not served: {item}");
         }
     }
-    e.cleanup().await;
-}
-
-#[tokio::test]
-#[ignore = "needs TEST_DATABASE_URL"]
-async fn tc_12_a_list_page_crossing_the_cap_shows_the_slots_left() {
-    let e = env_with_origin().await;
-    let bizs = businesses(&e, CAP + 25).await;
-    let on_page = listed(&e, &bizs, "/providers").await;
-    assert!(
-        on_page.len() >= 10,
-        "a page of at least ten: {}",
-        on_page.len()
-    );
-    let off_page: Vec<Biz> = bizs
-        .iter()
-        .filter(|b| !on_page.iter().any(|p| p.id == b.id))
-        .take(CAP - 5)
-        .cloned()
-        .collect();
-    assert_eq!(off_page.len(), CAP - 5);
-    serve(&e, &off_page, at(VISITOR), None).await;
-    let html = open(&e.router, "/providers", at(VISITOR), None).await;
-    for b in &on_page {
-        assert!(html.contains(&b.name), "the same page: {}", b.name);
-    }
-    let shown = on_page
-        .iter()
-        .filter(|b| shows_phone(&html, &b.phone))
-        .count();
-    assert_eq!(shown, 5, "the five slots left, no more, no fewer");
     e.cleanup().await;
 }
 
@@ -804,111 +759,15 @@ async fn tc_17_past_the_cap_service_and_supply_pages_offer_the_contact_request()
     e.cleanup().await;
 }
 
-/// Checks every bulk card of `html`: a business in `served` keeps its call
-/// button; any other has no number and a `label` link to its listing's page.
-/// Returns how many unserved cards were checked.
-fn check_cards(html: &str, bizs: &[Biz], served: &HashSet<i32>, label: &str, path: &str) -> usize {
-    let doc = scraper::Html::parse_document(html);
-    let articles = scraper::Selector::parse("article").unwrap();
-    let links = scraper::Selector::parse("a").unwrap();
-    let mut unserved = 0;
-    for card in doc.select(&articles) {
-        let text: String = card.text().collect();
-        let Some(b) = bizs.iter().find(|b| text.contains(&b.name)) else {
-            continue;
-        };
-        let inner = card.html();
-        let class = card.value().attr("class").unwrap_or_default();
-        let target = if class.contains("service-card") {
-            format!("/services/{}/", b.service)
-        } else if class.contains("provider-card") {
-            format!("/providers/{}/", b.id)
-        } else {
-            format!("/supplies/{}/", b.supply)
-        };
-        if served.contains(&b.id) {
-            assert!(
-                inner.contains(&format!("tel:{}", b.phone)),
-                "{path}: a served card keeps its call button: {inner}"
-            );
-            continue;
-        }
-        unserved += 1;
-        assert!(!inner.contains("tel:"), "{path}: no call button: {inner}");
-        assert!(!shows_phone(&inner, &b.phone), "{path}: no number: {inner}");
-        assert!(
-            card.select(&links).any(|a| {
-                a.value()
-                    .attr("href")
-                    .is_some_and(|h| h.starts_with(&target))
-                    && a.text().collect::<String>().contains(label)
-            }),
-            "{path}: a {label:?} link to {target}: {inner}"
-        );
-    }
-    unserved
-}
-
-#[tokio::test]
-#[ignore = "needs TEST_DATABASE_URL"]
-async fn tc_18_past_the_cap_a_card_leads_to_the_listing_page() {
-    let e = env_with_origin().await;
-    load_admin_units(&e).await;
-    let bizs = businesses(&e, CAP + 100).await;
-    let pages = [
-        "/".to_owned(),
-        "/services".to_owned(),
-        "/providers".to_owned(),
-        "/supplies".to_owned(),
-        "/search?q=Dich+vu".to_owned(),
-        format!("/explore?{}", cai_lay()),
-    ];
-    let mut on_pages: Vec<Biz> = Vec::new();
-    for path in &pages {
-        for b in listed(&e, &bizs, path).await {
-            if !on_pages.iter().any(|o| o.id == b.id) {
-                on_pages.push(b);
-            }
-        }
-    }
-    // One business of the pages is served; the rest of the cap elsewhere.
-    let first = on_pages[0].clone();
-    let elsewhere: Vec<Biz> = bizs
-        .iter()
-        .filter(|b| !on_pages.iter().any(|o| o.id == b.id))
-        .take(CAP - 1)
-        .cloned()
-        .collect();
-    assert_eq!(elsewhere.len(), CAP - 1, "enough businesses off the pages");
-    serve(&e, std::slice::from_ref(&first), at(VISITOR), None).await;
-    serve(&e, &elsewhere, at(VISITOR), None).await;
-    let served: HashSet<i32> = elsewhere.iter().map(|b| b.id).chain([first.id]).collect();
-    for path in &pages {
-        let html = open(&e.router, path, at(VISITOR), None).await;
-        let unserved = check_cards(&html, &bizs, &served, CONTACT_VI, path);
-        assert!(unserved > 0, "{path} shows a business not served");
-    }
-    e.cleanup().await;
-}
-
+// Past the cap a card's button is unchanged (it carries no number): its
+// reveal answers none (`card_phones`), and the listing's page the note.
 #[tokio::test]
 #[ignore = "needs TEST_DATABASE_URL"]
 async fn tc_19_the_capped_texts_in_english() {
     let e = env_with_origin().await;
-    let bizs = businesses(&e, CAP + 25).await;
-    let on_page = listed(&e, &bizs, "/services").await;
-    let elsewhere: Vec<Biz> = bizs
-        .iter()
-        .filter(|b| !on_page.iter().any(|o| o.id == b.id))
-        .take(CAP)
-        .cloned()
-        .collect();
-    assert_eq!(elsewhere.len(), CAP);
-    serve(&e, &elsewhere, at(VISITOR), Some("lang=en")).await;
-    let served: HashSet<i32> = elsewhere.iter().map(|b| b.id).collect();
-    let html = open(&e.router, "/services", at(VISITOR), Some("lang=en")).await;
-    assert!(check_cards(&html, &bizs, &served, CONTACT_EN, "/services (en)") > 0);
-    let page = open(&e.router, &on_page[0].page(), at(VISITOR), Some("lang=en")).await;
+    let bizs = businesses(&e, CAP + 1).await;
+    serve(&e, &bizs[..CAP], at(VISITOR), Some("lang=en")).await;
+    let page = open(&e.router, &bizs[CAP].page(), at(VISITOR), Some("lang=en")).await;
     assert!(page.contains(NOTE_EN), "the note in English");
     assert!(!page.contains(NOTE_VI));
     e.cleanup().await;
@@ -1104,7 +963,6 @@ async fn tc_27_a_provider_on_its_own_listings_is_never_capped() {
         format!("/providers/{own}"),
         format!("/services/{own_service}"),
         format!("/supplies/{own_supply}"),
-        "/search?q=Cay+xoi+dat+ruong".to_owned(),
     ] {
         let html = open(&e.router, &path, at(VISITOR), Some(&provider)).await;
         assert!(

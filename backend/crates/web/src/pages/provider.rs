@@ -31,7 +31,7 @@ use crate::{
     extract::parse_id,
     extract::{ApiForm, ApiPath},
     locale::Locale,
-    middleware::phones::{cap_one, capped, Phones},
+    middleware::phones::{cap_one, Phones},
     pages::{
         admin::is_refusal,
         canonical_url,
@@ -253,14 +253,13 @@ struct Around {
 /// The products and shown reviews of a provider's page.
 async fn around(
     state: &AppState,
-    phones: &Phones,
     business_id: i32,
 ) -> Result<(Vec<ProductDto>, ProviderReviewsDto), Error> {
     let (products, reviews) = tokio::try_join!(
         products_of(state, business_id),
         state.usecases.review.list_public(business_id),
     )?;
-    Ok((capped(state, phones, products), reviews))
+    Ok((super::cards::without_phones(products), reviews))
 }
 
 fn page(locale: &Locale, provider: BusinessDetailDto, a: Around) -> ProviderPage {
@@ -321,7 +320,7 @@ pub(crate) async fn show(
         return moved_permanently(&canonical);
     }
     cap_one(&state, &phones, &mut provider);
-    let (products, reviews) = around(&state, &phones, provider.id).await?;
+    let (products, reviews) = around(&state, provider.id).await?;
     let a = Around {
         products,
         reviews,
@@ -464,7 +463,7 @@ pub(crate) async fn submit_contact(
                 }
                 None => {}
             }
-            let (products, reviews) = around(&state, &phones, provider.id).await?;
+            let (products, reviews) = around(&state, provider.id).await?;
             let a = Around {
                 products,
                 reviews,
@@ -526,7 +525,7 @@ pub(crate) async fn submit_review(
                 open: true,
             };
             cap_one(&state, &phones, &mut provider);
-            let (products, reviews) = around(&state, &phones, provider.id).await?;
+            let (products, reviews) = around(&state, provider.id).await?;
             let a = Around {
                 products,
                 reviews,

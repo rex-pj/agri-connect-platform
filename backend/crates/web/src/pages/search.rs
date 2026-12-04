@@ -20,12 +20,9 @@ use crate::{
     app_state::AppState,
     constants::SEARCH_PREVIEW_COUNT,
     extract::ApiQuery,
-    middleware::{
-        client_ip::ClientIp,
-        phones::{capped, Phones},
-    },
+    middleware::client_ip::ClientIp,
     pages::{
-        cards::{rated_providers, rated_services, ProviderCard, ServiceCard},
+        cards::{rated_providers, rated_services, without_phones, ProviderCard, ServiceCard},
         listing::{
             parse_opt, sector_links, tab_page, typed_sector, with_query, Pagination, SectorLink,
             Tab, TabLink,
@@ -154,7 +151,6 @@ async fn find(
 
 pub(crate) async fn show(
     shell: Shell,
-    phones: Phones,
     ip: Option<Extension<ClientIp>>,
     State(state): State<AppState>,
     ApiQuery(query): ApiQuery<SearchQuery>,
@@ -305,7 +301,6 @@ pub(crate) async fn show(
                 rated_services(
                     &state,
                     &shell,
-                    &phones,
                     f.services
                         .items
                         .into_iter()
@@ -313,9 +308,7 @@ pub(crate) async fn show(
                         .collect(),
                 )
                 .await?,
-                capped(
-                    &state,
-                    &phones,
+                without_phones(
                     f.products
                         .items
                         .into_iter()
@@ -325,7 +318,6 @@ pub(crate) async fn show(
                 rated_providers(
                     &state,
                     &shell,
-                    &phones,
                     f.providers
                         .items
                         .into_iter()

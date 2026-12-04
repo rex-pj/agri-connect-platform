@@ -1,20 +1,29 @@
-{#- A public call button: a plain tel: link (works without JS); Alpine
-    `callBeacon` counts the tap for the click-to-call figures. `kind` is
-    "service", "product" or "provider", `id` that record's id. The label is
-    always the formatted number: on a desktop, where tel: may do nothing, it
-    is still there to read. The number never breaks across lines: every use
-    gives the button its cell's width, and app.css shrinks the label to fit.
-    No `phone` (past the visitor's daily phone cap, `apply_phone_cap`): a
-    card passes `href`, its listing's page, and gets a "contact" link there
-    instead; a detail page (no `href`) gets the note, beside its contact
-    form button. -#}
+{#- Public call buttons. Both count a call through Alpine `callBeacon` /
+    `phoneReveal` (`sendBeacon` to the call log); `kind` is "service",
+    "product" or "provider", `id` that record's id.
+
+    `call_button`: a listing's own page. A plain tel: link (works without
+    JS) labelled with the formatted number: on a desktop, where tel: may do
+    nothing, it is still there to read. The number never breaks across
+    lines: every use gives the button its cell's width, and app.css shrinks
+    the label to fit. No `phone` (past the visitor's daily phone cap,
+    `cap_one`): the note, beside the page's contact form button.
+
+    `card_call`: a list card, which carries no number. "Gọi" links to the
+    listing's page `href` (without JS, the number is there). With JS the
+    first tap asks `/api/explore/phone` for it, not a lead, and turns the
+    button into the tel: link with the number; the second tap calls, and
+    that is counted. Past the cap, or when the request fails, the tap goes
+    to the listing's contact form (`#lien-he`) or its page. -#}
 {% import "atoms/icon.html" as atoms %}
-{% macro call_button(phone, kind, id, class, href="") -%}
+{% macro call_button(phone, kind, id, class) -%}
 {% if phone -%}
 <a class="{{ class }}" href="tel:{{ phone }}" x-data="callBeacon" x-on:click="count" data-call-url="{{ url_for(name="call_log") }}" data-call-kind="{{ kind }}" data-call-id="{{ id }}"><span class="btn-call__icon">{{ atoms::icon(name="fa-phone") }}</span><span class="btn-call__num">{{ phone | phone }}</span></a>
-{%- elif href -%}
-<a class="btn btn-outline-success" href="{{ href }}#lien-he">{{ atoms::icon(name="fa-comment-dots") }} {{ t(key="phone_cap.contact") }}</a>
 {%- else -%}
 <p class="small text-muted mb-0">{{ atoms::icon(name="fa-circle-info", class="me-1") }}{{ t(key="phone_cap.note") }}</p>
 {%- endif %}
 {%- endmacro call_button %}
+
+{% macro card_call(kind, id, href, class) -%}
+<a class="{{ class }}" href="{{ href }}" title="{{ t(key="card.reveal_hint") }}" x-data="phoneReveal" x-on:click="tap" data-reveal-url="{{ url_for(name="phone_reveal") }}" data-call-url="{{ url_for(name="call_log") }}" data-call-kind="{{ kind }}" data-call-id="{{ id }}" data-contact-url="{{ href }}#lien-he"><span class="btn-call__icon">{{ atoms::icon(name="fa-phone") }}</span><span class="btn-call__num" aria-live="polite">{{ t(key="card.call") }}</span></a>
+{%- endmacro card_call %}

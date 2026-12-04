@@ -106,14 +106,26 @@ async fn call_buttons_carry_the_beacon_and_the_counts_are_shown() {
     let e = env_with_origin().await;
     let (_, service_id) = provider_with_service(&e).await;
 
+    // A card reveals its number on a tap, then counts the call that follows.
     let listing = body_text(send(&e.router, get_page("/services", None)).await).await;
-    assert!(listing.contains(r#"x-data="callBeacon" x-on:click="count""#));
+    assert!(listing.contains(r#"x-data="phoneReveal" x-on:click="tap""#));
     assert!(listing.contains(r#"data-call-url="/api/explore/calls""#));
     assert!(listing.contains(&format!(
         r#"data-call-kind="service" data-call-id="{service_id}""#
     )));
+    assert!(!listing.contains("tel:"), "a card carries no number");
+    // The listing's own page: a plain tel: link, counted on the tap.
+    let page = body_text(
+        send(
+            &e.router,
+            get_page(&format!("/services/{service_id}/muc-bun"), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"x-data="callBeacon" x-on:click="count""#));
     assert!(
-        listing.contains(r#"href="tel:0901234567""#),
+        page.contains(r#"href="tel:0901234567""#),
         "still a plain tel: link"
     );
 

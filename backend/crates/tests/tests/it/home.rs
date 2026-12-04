@@ -82,7 +82,9 @@ async fn the_home_page_features_services_then_products_with_working_links() {
         .business_phone
         .as_deref()
         .expect("the use case carries the phone; only the JSON handler drops it");
-    assert!(html.contains(&format!("tel:{phone}")));
+    // Cards carry no number: their call button reveals it on a tap.
+    assert!(!html.contains(&format!("tel:{phone}")));
+    assert!(html.contains(r#"x-data="phoneReveal""#));
     // Canonical detail links end in the slug.
     let product_href = format!("/supplies/{}/{}", product.id, slugify(&product.name));
     assert!(html.contains(&product_href), "missing {product_href}");

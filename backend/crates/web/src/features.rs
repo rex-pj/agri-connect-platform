@@ -251,6 +251,7 @@ mod tests {
         "service_category",
         "service",
         "call_log",
+        "phone_reveal",
         "provider",
         "contact",
         "language",
